@@ -1,0 +1,1682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Story Map</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: #fafaf8; color: #2d2d2d; line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  /* ── EMPTY STATE / IMPORT ── */
+  .import-screen {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 100vh; padding: 2rem; text-align: center;
+  }
+  .import-screen h1 { font-size: 1.8rem; font-weight: 600; color: #1a1a1a; margin-bottom: 0.3rem; }
+  .import-screen .sub { font-size: 0.95rem; color: #888; margin-bottom: 2.5rem; max-width: 420px; }
+
+  .drop-area {
+    width: 100%; max-width: 480px; padding: 3rem 2rem;
+    border: 2px dashed #ccc; border-radius: 12px; background: #fff;
+    transition: all 0.2s; cursor: pointer; position: relative;
+  }
+  .drop-area:hover, .drop-area.over { border-color: #1a1a1a; background: #f9f9f6; }
+  .drop-area .icon { font-size: 2.5rem; margin-bottom: 0.75rem; }
+  .drop-area .label { font-size: 0.95rem; color: #555; margin-bottom: 0.5rem; }
+  .drop-area .hint { font-size: 0.78rem; color: #aaa; }
+  .drop-area input[type="file"] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer;
+  }
+
+  .import-screen .demo-link {
+    margin-top: 1.5rem; font-size: 0.82rem; color: #888;
+  }
+  .import-screen .demo-link a {
+    color: #1a1a1a; text-decoration: underline; cursor: pointer;
+  }
+
+  .import-error {
+    margin-top: 1rem; padding: 0.6rem 1rem; background: #fef2f2;
+    border: 1px solid #fca5a5; border-radius: 8px; color: #991b1b;
+    font-size: 0.82rem; max-width: 480px; display: none;
+  }
+
+  /* ── MAP VIEW ── */
+  .map-view { display: none; padding: 1.25rem; }
+  .map-view.active { display: block; }
+
+  .header { text-align: center; margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 2px solid #e8e5e0; }
+  .header h1 { font-size: 1.5rem; font-weight: 600; color: #1a1a1a; margin-bottom: 0.3rem; }
+  .header .vision { font-size: 0.82rem; color: #6b6b6b; max-width: 680px; margin: 0 auto; }
+
+  /* Toolbar */
+  .toolbar {
+    display: flex; justify-content: center; align-items: center; gap: 0.5rem;
+    margin-bottom: 0.6rem; padding: 0.5rem 0.8rem; background: #fff;
+    border: 1px solid #e8e5e0; border-radius: 8px; flex-wrap: wrap;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .toolbar.slicing { background: #fffbeb; border-color: #f59e0b; }
+  .tb-msg { font-size: 0.78rem; color: #555; flex: 1 1 220px; }
+  .toolbar.slicing .tb-msg { color: #92400e; font-weight: 500; }
+
+  .btn {
+    padding: 0.3rem 0.7rem; border-radius: 6px; border: 1px solid #ddd;
+    background: #fff; font-size: 0.75rem; cursor: pointer;
+    transition: all 0.15s; white-space: nowrap; font-family: inherit;
+  }
+  .btn:hover { background: #f5f5f5; }
+  .btn.primary { background: #1a1a1a; color: white; border-color: #1a1a1a; }
+  .btn.primary:hover { background: #333; }
+  .btn.danger { color: #dc2626; border-color: #dc2626; }
+  .btn.danger:hover { background: #fef2f2; }
+  .btn.success { color: #16a34a; border-color: #16a34a; }
+  .btn.success:hover { background: #f0fdf4; }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; pointer-events: none; }
+  .badge { font-size: 0.75rem; font-weight: 600; color: #f59e0b; }
+
+  /* Persona filter */
+  .filter-bar {
+    display: flex; justify-content: center; align-items: center; gap: 0.4rem;
+    margin-bottom: 0.4rem; flex-wrap: wrap;
+  }
+  .filter-bar .filter-label { font-size: 0.7rem; color: #888; margin-right: 0.2rem; }
+  .filter-chip {
+    padding: 0.15rem 0.5rem; border-radius: 10px; border: 1px solid #ddd;
+    background: #fff; font-size: 0.68rem; cursor: pointer;
+    transition: all 0.15s; font-family: inherit;
+  }
+  .filter-chip:hover { background: #f5f5f5; }
+  .filter-chip.active { background: #1a1a1a; color: white; border-color: #1a1a1a; }
+
+  .stats { text-align: center; font-size: 0.75rem; color: #888; margin-bottom: 0.6rem; }
+
+  .map-wrap { overflow-x: auto; padding-bottom: 1rem; }
+  .grid { display: grid; gap: 0; }
+
+  .act-hd {
+    background: #1a1a1a; color: white; padding: 0.5rem 0.7rem;
+    font-weight: 600; font-size: 0.78rem; text-align: center; border-right: 1px solid #333;
+  }
+  .act-hd:last-child { border-right: none; }
+
+  .task-row {
+    background: #f0ede8; padding: 0.25rem 0.5rem; font-size: 0.67rem;
+    color: #555; border-right: 1px solid #ddd; border-bottom: 1px solid #ddd;
+  }
+  .task-row:last-child { border-right: none; }
+
+  .slice-hd {
+    grid-column: 1 / -1; padding: 0.35rem 0.8rem; font-size: 0.7rem; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.04em; border-top: 3px solid;
+    margin-top: 0.3rem; display: flex; justify-content: space-between; align-items: center;
+    cursor: pointer; user-select: none;
+  }
+  .slice-hd.drop-target { outline: 2px dashed #f59e0b; outline-offset: -2px; }
+  .slice-hd .cnt { font-weight: 400; opacity: 0.7; text-transform: none; letter-spacing: 0; }
+  .slice-hd .chevron {
+    font-size: 0.7rem; margin-right: 0.4rem; transition: transform 0.2s;
+    display: inline-block;
+  }
+  .slice-hd .chevron.collapsed { transform: rotate(-90deg); }
+  .slice-hd .progress-bar {
+    flex: 0 0 60px; height: 4px; background: rgba(0,0,0,0.1); border-radius: 2px;
+    margin: 0 0.5rem; overflow: hidden;
+  }
+  .slice-hd .progress-fill {
+    height: 100%; border-radius: 2px; transition: width 0.3s;
+  }
+
+  .col {
+    padding: 0.3rem; display: flex; flex-direction: column; gap: 0.3rem;
+    border-right: 1px solid #e8e5e0; min-height: 36px;
+    position: relative;
+  }
+  .col:last-child { border-right: none; }
+
+  /* Add story button in empty cells */
+  .col .add-btn {
+    display: none; padding: 0.25rem; text-align: center;
+    font-size: 0.62rem; color: #aaa; cursor: pointer;
+    border: 1px dashed #ddd; border-radius: 4px; transition: all 0.15s;
+  }
+  .col:hover .add-btn { display: block; }
+  .add-btn:hover { color: #555; border-color: #999; background: #f9f9f6; }
+
+  /* Cards */
+  .card {
+    border-radius: 6px; padding: 0.45rem 0.6rem; font-size: 0.72rem;
+    cursor: pointer; transition: transform 0.12s, box-shadow 0.12s, opacity 0.15s;
+    position: relative; user-select: none;
+  }
+  .card:hover { transform: translateY(-1px); box-shadow: 0 3px 8px rgba(0,0,0,0.11); }
+  .card.sel { outline: 3px solid #f59e0b; outline-offset: -1px; }
+  .card.dragging { opacity: 0.4; }
+  .card.focused { outline: 2px solid #3b82f6; outline-offset: -1px; }
+  .card .chk { display: none; position: absolute; top: 3px; right: 5px; font-size: 0.78rem; }
+  .card.sel .chk { display: block; }
+
+  .card .grip {
+    position: absolute; top: 4px; right: 5px;
+    font-size: 0.62rem; color: #bbb; cursor: grab; padding: 0.15rem;
+    display: none;
+  }
+  .card:hover .grip { display: block; }
+  .card.sel .grip { display: none; }
+
+  .card .sid { font-weight: 600; font-size: 0.64rem; opacity: 0.55; margin-bottom: 0.05rem; }
+  .card .stitle { font-weight: 500; line-height: 1.3; padding-right: 1.2rem; }
+  .card .spers { font-size: 0.64rem; margin-top: 0.15rem; opacity: 0.6; transition: opacity 0.1s; }
+  .card:hover:not(.exp) .spers { opacity: 0; pointer-events: none; }
+
+  .card.done { opacity: 0.55; }
+  .card.done .stitle { text-decoration: line-through; }
+  .card.done .done-badge { display: inline; }
+  .done-badge { display: none; font-size: 0.62rem; margin-left: 0.3rem; }
+  /* Card action buttons — icon only, tight spacing */
+  .card-action, .split-btn {
+    position: absolute; bottom: 4px;
+    font-size: 0.62rem; color: #999; cursor: pointer; padding: 0.1rem 0.2rem;
+    border-radius: 3px; display: none; background: #fff;
+    border: 1px solid #ddd; line-height: 1;
+  }
+  .card:hover .card-action, .card:hover .split-btn { display: block; z-index: 2; }
+  .card.sel .card-action, .card.sel .split-btn { display: none; }
+  .card-action[data-action="done"]  { left: 5px; }
+  .card-action[data-action="del"]   { left: 28px; }
+  .card-action[data-action="edit"]  { left: 51px; }
+  .split-btn { right: 5px; font-size: 0.58rem; }
+  .card-action[data-action="done"]:hover  { color: #16a34a; border-color: #16a34a; }
+  .card-action[data-action="del"]:hover   { color: #dc2626; border-color: #dc2626; }
+  .card-action[data-action="edit"]:hover  { color: #3b82f6; border-color: #3b82f6; }
+  .split-btn:hover { color: #555; border-color: #aaa; }
+
+  /* Placeholder cards */
+  .card.placeholder {
+    border-style: dashed !important;
+    opacity: 0.7;
+  }
+  .card.placeholder .stitle { font-style: italic; }
+  .card.placeholder .sid { color: #d97706; }
+  .card.placeholder .placeholder-badge {
+    display: inline-block; font-size: 0.56rem; background: #fef3c7; color: #92400e;
+    padding: 0.05rem 0.3rem; border-radius: 3px; margin-left: 0.3rem;
+    font-weight: 500; letter-spacing: 0.02em; text-transform: uppercase;
+  }
+
+  /* Dimmed cards (persona filter) */
+  .card.dimmed { opacity: 0.15; transform: none !important; pointer-events: none; }
+
+  .card .det {
+    display: none; margin-top: 0.35rem; padding-top: 0.35rem;
+    border-top: 1px solid rgba(0,0,0,0.1); font-size: 0.67rem; line-height: 1.45;
+  }
+  .card.exp .det { display: block; }
+  .det h4 { font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.03em; margin: 0.25rem 0 0.1rem; opacity: 0.55; }
+  .det h4:first-child { margin-top: 0; }
+  .det p { margin-bottom: 0.15rem; }
+  .det .ac { padding-left: 0.7rem; text-indent: -0.7rem; }
+  .det .ac::before { content: "✓ "; color: #22c55e; font-weight: bold; }
+
+  .divider {
+    grid-column: 1 / -1; display: flex; align-items: center; gap: 0.5rem; padding: 0.1rem 0;
+  }
+  .divider .ln { flex: 1; height: 2px; background: repeating-linear-gradient(90deg,#bbb 0,#bbb 5px,transparent 5px,transparent 10px); }
+  .divider .lb { font-size: 0.63rem; color: #999; white-space: nowrap; font-style: italic; }
+
+  .drop-zone {
+    grid-column: 1 / -1; padding: 0.4rem 0.8rem; text-align: center;
+    font-size: 0.7rem; color: #92400e; background: #fffbeb;
+    border: 2px dashed #f59e0b; border-radius: 6px; margin: 0.1rem 0;
+    display: none; transition: background 0.15s;
+  }
+  .drop-zone.visible { display: block; }
+  .drop-zone.over { background: #fef3c7; }
+
+  .empty-note { font-size: 0.67rem; color: #aaa; padding: 0.4rem; font-style: italic; }
+
+  /* ── MODAL ── */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+    z-index: 200; align-items: center; justify-content: center;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal {
+    background: #fff; border-radius: 12px; padding: 1.5rem; width: 90%; max-width: 520px;
+    max-height: 85vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+  }
+  .modal h2 { font-size: 1rem; font-weight: 600; margin-bottom: 1rem; }
+  .modal label { font-size: 0.72rem; font-weight: 500; color: #555; display: block; margin-bottom: 0.2rem; margin-top: 0.6rem; }
+  .modal label:first-of-type { margin-top: 0; }
+  .modal input, .modal textarea, .modal select {
+    width: 100%; padding: 0.4rem 0.6rem; border: 1px solid #ddd; border-radius: 6px;
+    font-family: inherit; font-size: 0.78rem; background: #fafaf8; transition: border-color 0.15s;
+  }
+  .modal input:focus, .modal textarea:focus, .modal select:focus { outline: none; border-color: #1a1a1a; }
+  .modal textarea { resize: vertical; min-height: 60px; }
+  .modal .hint { font-size: 0.64rem; color: #aaa; margin-top: 0.1rem; }
+  .modal .modal-actions { display: flex; gap: 0.5rem; margin-top: 1.2rem; justify-content: flex-end; }
+
+  /* Persona picker */
+  .persona-picker { display: flex; gap: 0.4rem; align-items: start; }
+  .persona-picker select { flex: 1; }
+  .persona-picker .new-persona-input {
+    flex: 1; display: none;
+  }
+  .persona-picker.adding-new select { display: none; }
+  .persona-picker.adding-new .new-persona-input { display: block; }
+  .persona-picker .persona-toggle-btn {
+    padding: 0.4rem 0.5rem; border: 1px solid #ddd; border-radius: 6px;
+    background: #fff; font-size: 0.72rem; cursor: pointer; white-space: nowrap;
+    font-family: inherit; color: #555; flex-shrink: 0;
+  }
+  .persona-picker .persona-toggle-btn:hover { background: #f5f5f5; }
+  .modal .placeholder-toggle {
+    display: flex; align-items: center; gap: 0.5rem; margin-top: 0.8rem;
+    padding: 0.5rem 0.6rem; background: #fffbeb; border-radius: 6px; border: 1px solid #fde68a;
+  }
+  .modal .placeholder-toggle label { margin: 0; color: #92400e; cursor: pointer; }
+  .modal .placeholder-toggle input { width: auto; cursor: pointer; }
+  .modal .placeholder-fields { transition: opacity 0.2s; }
+  .modal .placeholder-fields.hidden { opacity: 0.35; pointer-events: none; }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%);
+    background: #1a1a1a; color: white; padding: 0.55rem 1.1rem; border-radius: 8px;
+    font-size: 0.78rem; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 100;
+  }
+  .toast.show { opacity: 1; }
+
+  /* Keyboard hint */
+  .kb-hint {
+    position: fixed; bottom: 1.5rem; right: 1.5rem; font-size: 0.62rem; color: #bbb;
+    background: #fff; padding: 0.3rem 0.6rem; border-radius: 6px; border: 1px solid #eee;
+  }
+  .kb-hint kbd { background: #f0ede8; padding: 0.05rem 0.3rem; border-radius: 3px; font-family: inherit; }
+
+  @media (max-width: 900px) { body { padding: 0.75rem; } .kb-hint { display: none; } }
+</style>
+</head>
+<body>
+
+<!-- ════════════ IMPORT SCREEN ════════════ -->
+<div class="import-screen" id="importScreen">
+  <h1>📋 Story Map</h1>
+  <p class="sub">Import a stories.md file to visualise, slice, and rearrange your user stories.</p>
+
+  <div class="drop-area" id="dropArea">
+    <div class="icon">📄</div>
+    <div class="label">Drop your stories.md here</div>
+    <div class="hint">or click to browse</div>
+    <input type="file" id="fileInput" accept=".md,.markdown,.txt">
+  </div>
+
+  <div class="import-error" id="importError"></div>
+
+  <p class="demo-link">No file yet? <a id="demoLink">Load a demo project</a> to explore the tool.</p>
+</div>
+
+<!-- ════════════ MAP VIEW ════════════ -->
+<div class="map-view" id="mapView">
+  <div class="header">
+    <h1 id="mapTitle">Story Map</h1>
+    <p class="vision" id="mapVision"></p>
+  </div>
+
+  <div class="toolbar" id="toolbar">
+    <span class="tb-msg" id="tbMsg">Click to expand · Drag between slices · Hover for actions</span>
+    <span class="badge" id="tbBadge" style="display:none"></span>
+    <button class="btn" id="btnImport">📂 Import</button>
+    <button class="btn primary" id="btnSlice">✂️ Slice</button>
+    <button class="btn success" id="btnExport">📄 Export .md</button>
+    <button class="btn primary" id="btnConfirm" style="display:none" disabled>✓ Confirm</button>
+    <button class="btn danger" id="btnCancel" style="display:none">Cancel</button>
+  </div>
+
+  <div class="filter-bar" id="filterBar"></div>
+  <div id="statsBar" class="stats"></div>
+  <div class="map-wrap"><div class="grid" id="grid"></div></div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="kb-hint" id="kbHint" style="display:none">
+  <kbd>↑↓</kbd> navigate · <kbd>Enter</kbd> expand · <kbd>E</kbd> edit · <kbd>D</kbd> done · <kbd>Del</kbd> delete
+</div>
+
+<!-- ════════════ EDIT / ADD MODAL ════════════ -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modal">
+    <h2 id="modalTitle">Edit Story</h2>
+
+    <div class="placeholder-toggle">
+      <input type="checkbox" id="modalPlaceholder">
+      <label for="modalPlaceholder">📌 Placeholder — flag a gap for the next Amigos interview</label>
+    </div>
+
+    <label for="modalTitleInput">Title</label>
+    <input type="text" id="modalTitleInput" placeholder="Short story title">
+
+    <div class="placeholder-fields" id="placeholderFields">
+      <label>As (persona)</label>
+      <div class="persona-picker" id="personaPicker">
+        <select id="modalAsSelect">
+          <!-- populated dynamically -->
+        </select>
+        <input type="text" class="new-persona-input" id="modalAsNew" placeholder="e.g. a parent of primary school child">
+        <button type="button" class="persona-toggle-btn" id="personaToggleBtn">+ new</button>
+      </div>
+      <div class="hint">Prefix with a/the — e.g. "a parent" or "the admin"</div>
+
+      <label for="modalWant">I want to</label>
+      <input type="text" id="modalWant" placeholder="concrete action">
+
+      <label for="modalSo">So that</label>
+      <input type="text" id="modalSo" placeholder="measurable outcome">
+
+      <label for="modalAc">Acceptance Criteria</label>
+      <textarea id="modalAc" rows="3" placeholder="One per line&#10;Given X, When Y, Then Z"></textarea>
+      <div class="hint">One criterion per line</div>
+
+      <label for="modalNotes">Conversation Notes</label>
+      <textarea id="modalNotes" rows="2" placeholder="One per line&#10;Assumptions, decisions, open questions"></textarea>
+    </div>
+
+    <label for="modalActivity">Activity (column)</label>
+    <select id="modalActivity"></select>
+
+    <div class="modal-actions">
+      <button class="btn" id="modalCancelBtn">Cancel</button>
+      <button class="btn danger" id="modalDeleteBtn" style="display:none">🗑 Delete</button>
+      <button class="btn primary" id="modalSaveBtn">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================================================================
+   DATA — populated by import, not hardcoded
+   ================================================================ */
+let projectName = '';
+let projectVision = '';
+let techStack = '';
+let personas = '';
+let stories = [];
+let ACTS = [];          // { n: "Activity Name", t: "Task1 · Task2" }
+let openQuestions = '';
+let assumptions = '';
+let dependencies = '';
+
+/* ================================================================
+   STATE
+   ================================================================ */
+let slices = [];
+let storyIds = [];
+let mode = 'view';      // 'view' | 'select'
+let sel = new Set();
+let dragStory = null;
+let dragFromSlice = null;
+let collapsedSlices = new Set();
+let activePersonaFilter = null;  // null = show all
+let focusedCard = null;          // story index for keyboard nav
+
+// Modal state
+let editingStoryIdx = null;      // null = adding new
+let editingSliceIdx = null;
+let editingActIdx = null;
+
+/* ================================================================
+   MARKDOWN PARSER
+   ================================================================ */
+function parseMarkdown(md) {
+  const lines = md.split('\n');
+  const parsed = {
+    name: '', vision: '', techStack: '', personas: '',
+    backbone: [], stories: [], openQuestions: '', assumptions: '', dependencies: ''
+  };
+
+  // Extract project name from first H1
+  const h1 = lines.find(l => /^#\s+/.test(l) && !/^##/.test(l));
+  if (h1) {
+    parsed.name = h1.replace(/^#\s+/, '').replace(/\s*[-—–]\s*User Stories\s*$/i, '').trim();
+  }
+
+  // Extract sections by H2 headers
+  const sections = {};
+  let currentSection = '';
+  let currentLines = [];
+
+  lines.forEach(line => {
+    const h2 = line.match(/^##\s+(.+)/);
+    if (h2 && !line.startsWith('###')) {
+      if (currentSection) sections[currentSection] = currentLines.join('\n');
+      currentSection = h2[1].trim().toLowerCase();
+      currentLines = [];
+    } else {
+      currentLines.push(line);
+    }
+  });
+  if (currentSection) sections[currentSection] = currentLines.join('\n');
+
+  // Vision
+  parsed.vision = (sections['product vision'] || '').trim();
+
+  // Tech Stack
+  parsed.techStack = (sections['tech stack'] || '').trim();
+
+  // Personas
+  parsed.personas = (sections['user personas'] || '').trim();
+
+  // Backbone — parse the markdown table
+  const bbSection = sections['story map backbone'] || '';
+  const tableLines = bbSection.split('\n').filter(l => l.trim().startsWith('|'));
+  if (tableLines.length >= 2) {
+    function parseCells(line) {
+      const parts = line.split('|');
+      if (parts.length > 0 && parts[0].trim() === '') parts.shift();
+      if (parts.length > 0 && parts[parts.length-1].trim() === '') parts.pop();
+      return parts.map(c => c.trim());
+    }
+
+    const headerCells = parseCells(tableLines[0]);
+    const actNames = headerCells.slice(1);
+    const taskRows = tableLines.slice(2);
+
+    const actTasks = actNames.map(() => []);
+    taskRows.forEach(row => {
+      const cells = parseCells(row);
+      cells.slice(1).forEach((cell, i) => {
+        if (cell && i < actTasks.length) actTasks[i].push(cell);
+      });
+    });
+
+    parsed.backbone = actNames.map((name, i) => ({
+      n: name,
+      t: actTasks[i].filter(Boolean).join(' · ')
+    }));
+  }
+
+  // Stories — parse H3 slices containing H4 stories
+  const storiesSection = sections['stories'] || '';
+  const storyLines = storiesSection.split('\n');
+  let currentSliceIdx = -1;
+  let currentStory = null;
+  let currentField = '';
+  const sliceLabels = [];
+
+  function finishStory() {
+    if (currentStory && currentStory.title) {
+      currentStory.init = currentSliceIdx;
+      currentStory.ac = currentStory.ac.filter(Boolean);
+      currentStory.notes = currentStory.notes.filter(Boolean);
+      parsed.stories.push(currentStory);
+    }
+    currentStory = null;
+    currentField = '';
+  }
+
+  storyLines.forEach(line => {
+    // Slice header
+    const sliceMatch = line.match(/^###\s+(.+)/);
+    if (sliceMatch && !line.startsWith('####')) {
+      finishStory();
+      currentSliceIdx++;
+      sliceLabels.push(sliceMatch[1].trim());
+      return;
+    }
+
+    // Story header: #### STORY-001: Title  or  #### ✅ STORY-001: Title  or  #### 📌 PLACEHOLDER: Title
+    const placeholderMatch = line.match(/^####\s+📌\s*(?:PLACEHOLDER|STORY-\d+):\s*(.+)/);
+    const storyMatch = line.match(/^####\s+(?:✅\s*)?(?:STORY-\d+:\s*)?(.+)/);
+
+    if (placeholderMatch) {
+      finishStory();
+      currentStory = {
+        title: placeholderMatch[1].trim(),
+        placeholder: true, done: false,
+        persona: '', as: '', want: '', so: '',
+        ac: [], notes: [], act: 0, task: '', init: Math.max(0, currentSliceIdx)
+      };
+      currentField = '';
+      return;
+    }
+
+    if (storyMatch && !placeholderMatch) {
+      finishStory();
+      const isDone = /^####\s+✅/.test(line) || /~~.+~~/.test(storyMatch[1]);
+      const cleanTitle = storyMatch[1].replace(/^~~|~~$/g, '').replace(/✅\s*/g, '').trim();
+      currentStory = {
+        title: cleanTitle, done: isDone, placeholder: false,
+        persona: '', as: '', want: '', so: '',
+        ac: [], notes: [], act: 0, task: '', init: Math.max(0, currentSliceIdx)
+      };
+      currentField = '';
+      return;
+    }
+
+    if (!currentStory) return;
+
+    // As a / I want to / So that
+    const asMatch = line.match(/^\*\*As\s*(a|the)?\*\*\s*(.+)/i);
+    if (asMatch) {
+      currentStory.asPrefix = asMatch[1] ? asMatch[1].toLowerCase() : '';
+      currentStory.as = asMatch[2].trim();
+      derivePersona(currentStory);
+      return;
+    }
+    const wantMatch = line.match(/^\*\*I\s+want(?:\s+to)?\*\*\s*(.+)/i);
+    if (wantMatch) { currentStory.want = wantMatch[1].trim(); return; }
+    const soMatch = line.match(/^\*\*So\s+that\*\*\s*(.+)/i);
+    if (soMatch) { currentStory.so = soMatch[1].trim(); return; }
+
+    // Section headers within a story
+    if (line.match(/^\*\*Acceptance Criteria:?\*\*/i)) { currentField = 'ac'; return; }
+    if (line.match(/^\*\*Conversation Notes:?\*\*/i) || line.match(/^\*\*Notes:?\*\*/i)) { currentField = 'notes'; return; }
+    if (line.match(/^\*\*Story Map Position:?\*\*/i)) {
+      currentField = 'position';
+      const posText = line.replace(/^\*\*Story Map Position:?\*\*\s*/i, '').trim();
+      if (posText && parsed.backbone.length) {
+        const actIdx = parsed.backbone.findIndex(a =>
+          posText.toLowerCase().startsWith(a.n.toLowerCase())
+        );
+        if (actIdx >= 0) {
+          currentStory.act = actIdx;
+          const arrowMatch = posText.match(/→\s*(.+)/);
+          if (arrowMatch) currentStory.task = arrowMatch[1].trim();
+        }
+      }
+      return;
+    }
+
+    // Content lines
+    if (currentField === 'ac') {
+      const bullet = line.match(/^[-*]\s+(.+)/);
+      if (bullet) currentStory.ac.push(bullet[1].trim());
+      else if (line.match(/^-\s*Given/i)) currentStory.ac.push(line.replace(/^-\s*/, '').trim());
+    } else if (currentField === 'notes') {
+      const bullet = line.match(/^[-*]\s+(.+)/);
+      if (bullet) currentStory.notes.push(bullet[1].trim());
+    } else if (currentField === 'position') {
+      const posText = line.trim();
+      if (posText && parsed.backbone.length) {
+        const actIdx = parsed.backbone.findIndex(a =>
+          posText.toLowerCase().startsWith(a.n.toLowerCase())
+        );
+        if (actIdx >= 0) currentStory.act = actIdx;
+      }
+    }
+  });
+  finishStory();
+
+  // Open questions, assumptions, dependencies
+  parsed.openQuestions = (sections['open questions'] || '').trim();
+  parsed.assumptions = (sections['assumptions'] || '').trim();
+  parsed.dependencies = (sections['dependencies'] || '').trim();
+
+  return parsed;
+}
+
+function derivePersona(story) {
+  const a = (story.as || '').toLowerCase();
+  if (a.includes('system') || a.includes('sunday')) story.persona = '⚙️ System';
+  else if (a.includes('founder') || a.includes('admin')) story.persona = '🔧 Admin';
+  else if (a.includes('partner') || a.includes('dad')) story.persona = '👨 Partner';
+  else if (a) story.persona = '👩 ' + story.as.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  else story.persona = '';
+}
+
+/* ================================================================
+   IMPORT
+   ================================================================ */
+function importData(md) {
+  const parsed = parseMarkdown(md);
+
+  if (!parsed.stories.length) {
+    showError('No stories found. Make sure your file has #### STORY-001: Title format under ### slice headers.');
+    return false;
+  }
+  if (!parsed.backbone.length) {
+    showError('No story map backbone found. Make sure your file has a ## Story Map Backbone section with a markdown table.');
+    return false;
+  }
+
+  projectName = parsed.name || 'Story Map';
+  projectVision = parsed.vision;
+  techStack = parsed.techStack;
+  personas = parsed.personas;
+  stories = parsed.stories;
+  ACTS = parsed.backbone;
+  openQuestions = parsed.openQuestions;
+  assumptions = parsed.assumptions;
+  dependencies = parsed.dependencies;
+
+  const maxSlice = Math.max(...stories.map(s => s.init), 0);
+  slices = [];
+  for (let i = 0; i <= maxSlice; i++) slices.push([]);
+  stories.forEach((s, i) => {
+    while (slices.length <= s.init) slices.push([]);
+    slices[s.init].push(i);
+  });
+
+  collapsedSlices.clear();
+  activePersonaFilter = null;
+  focusedCard = null;
+
+  document.querySelector('.grid').style.gridTemplateColumns =
+    `repeat(${ACTS.length}, minmax(${Math.max(160, Math.floor(900/ACTS.length))}px, 1fr))`;
+
+  document.getElementById('importScreen').style.display = 'none';
+  document.getElementById('mapView').classList.add('active');
+  document.getElementById('mapTitle').textContent = projectName + ' — Story Map';
+  document.getElementById('mapVision').textContent = projectVision;
+  document.getElementById('kbHint').style.display = '';
+
+  renumber();
+  buildPersonaFilter();
+  draw();
+  toast(`Imported ${stories.length} stories across ${slices.length} slices`);
+  return true;
+}
+
+function showError(msg) {
+  const el = document.getElementById('importError');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function showImport() {
+  if (!confirm('Import a new file? Current changes will be lost unless you export first.')) return;
+  document.getElementById('mapView').classList.remove('active');
+  document.getElementById('importScreen').style.display = '';
+  document.getElementById('importError').style.display = 'none';
+  document.getElementById('kbHint').style.display = 'none';
+  stories = []; ACTS = []; slices = [];
+}
+
+/* ================================================================
+   FILE HANDLING
+   ================================================================ */
+document.getElementById('fileInput').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  document.getElementById('importError').style.display = 'none';
+  const reader = new FileReader();
+  reader.onload = ev => importData(ev.target.result);
+  reader.readAsText(file);
+});
+
+const dropArea = document.getElementById('dropArea');
+dropArea.addEventListener('dragover', e => { e.preventDefault(); dropArea.classList.add('over'); });
+dropArea.addEventListener('dragleave', () => dropArea.classList.remove('over'));
+dropArea.addEventListener('drop', e => {
+  e.preventDefault(); dropArea.classList.remove('over');
+  const file = e.dataTransfer.files[0];
+  if (!file) return;
+  document.getElementById('importError').style.display = 'none';
+  const reader = new FileReader();
+  reader.onload = ev => importData(ev.target.result);
+  reader.readAsText(file);
+});
+
+/* ================================================================
+   PALETTE
+   ================================================================ */
+const PALETTE = [
+  { label:"🎯 Tracer Bullet", bg:"#f0fdf4", bdr:"#22c55e", fg:"#166534", cbg:"#f0fdf4", cb:"#bbf7d0" },
+  { label:"📦 Slice 2", bg:"#fffbeb", bdr:"#f59e0b", fg:"#92400e", cbg:"#fffbeb", cb:"#fde68a" },
+  { label:"📦 Slice 3", bg:"#fef3f2", bdr:"#f87171", fg:"#991b1b", cbg:"#fef3f2", cb:"#fecaca" },
+  { label:"📦 Slice 4", bg:"#faf5ff", bdr:"#a78bfa", fg:"#5b21b6", cbg:"#faf5ff", cb:"#ddd6fe" },
+  { label:"📦 Slice 5", bg:"#ecfdf5", bdr:"#34d399", fg:"#065f46", cbg:"#ecfdf5", cb:"#a7f3d0" },
+  { label:"📦 Slice 6", bg:"#fff7ed", bdr:"#fb923c", fg:"#9a3412", cbg:"#fff7ed", cb:"#fed7aa" },
+  { label:"📦 Slice 7", bg:"#fefce8", bdr:"#facc15", fg:"#854d0e", cbg:"#fefce8", cb:"#fef08a" },
+  { label:"📦 Slice 8", bg:"#f0fdfa", bdr:"#2dd4bf", fg:"#115e59", cbg:"#f0fdfa", cb:"#99f6e4" },
+  { label:"📦 Slice 9", bg:"#fdf2f8", bdr:"#f472b6", fg:"#9d174d", cbg:"#fdf2f8", cb:"#fbcfe8" },
+  { label:"📦 Slice 10", bg:"#f5f3ff", bdr:"#8b5cf6", fg:"#6d28d9", cbg:"#f5f3ff", cb:"#c4b5fd" },
+];
+const ICE = { label:"🧊 Icebox", bg:"#eff6ff", bdr:"#3b82f6", fg:"#1e40af", cbg:"#eff6ff", cb:"#bfdbfe" };
+
+function pal(i, total) {
+  if (i === total - 1 && total > 1) return ICE;
+  if (i < PALETTE.length) return PALETTE[i];
+  const p = PALETTE[((i-1) % (PALETTE.length-1)) + 1];
+  return { ...p, label: `📦 Slice ${i+1}` };
+}
+
+/* ================================================================
+   RENUMBERING
+   ================================================================ */
+function renumber() {
+  storyIds = new Array(stories.length).fill('');
+  let n = 1;
+  slices.forEach(ids => {
+    const sorted = [...ids].sort((a, b) => stories[a].act - stories[b].act);
+    sorted.forEach(i => {
+      storyIds[i] = `STORY-${String(n).padStart(3,'0')}`;
+      n++;
+    });
+  });
+}
+
+/* ================================================================
+   TOAST
+   ================================================================ */
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+/* ================================================================
+   PERSONA FILTER
+   ================================================================ */
+function buildPersonaFilter() {
+  const personas = new Set();
+  stories.forEach(s => { if (s.persona) personas.add(s.persona); });
+  const bar = document.getElementById('filterBar');
+  if (personas.size < 2) { bar.innerHTML = ''; return; }
+
+  let h = '<span class="filter-label">Filter:</span>';
+  h += `<button class="filter-chip${!activePersonaFilter ? ' active' : ''}" data-filter="">All</button>`;
+  personas.forEach(p => {
+    h += `<button class="filter-chip${activePersonaFilter === p ? ' active' : ''}" data-filter="${esc(p)}">${esc(p)}</button>`;
+  });
+  bar.innerHTML = h;
+}
+
+
+/* ================================================================
+   RENDER
+   ================================================================ */
+function draw() {
+  const g = document.getElementById('grid');
+  let h = '';
+  const N = slices.length;
+  const isSlicing = mode === 'select';
+  const numActs = ACTS.length;
+
+  ACTS.forEach(a => { h += `<div class="act-hd">${a.n}</div>`; });
+  ACTS.forEach(a => { h += `<div class="task-row">${a.t}</div>`; });
+
+  slices.forEach((ids, si) => {
+    const c = pal(si, N);
+    const isCollapsed = collapsedSlices.has(si);
+
+    // Progress
+    const doneInSlice = ids.filter(i => stories[i].done).length;
+    const totalInSlice = ids.length;
+    const pct = totalInSlice ? Math.round((doneInSlice / totalInSlice) * 100) : 0;
+    const progressColor = pct === 100 ? '#22c55e' : c.bdr;
+
+    h += `<div class="drop-zone" data-drop-slice="${si}" id="dz-${si}">Drop here → ${c.label.replace(/[^\w\s]/g,'').trim()}</div>`;
+    h += `<div class="slice-hd" data-slice="${si}" style="background:${c.bg};border-color:${c.bdr};color:${c.fg}">
+      <span><span class="chevron${isCollapsed ? ' collapsed' : ''}">▼</span>${c.label}</span>
+      <span style="display:flex;align-items:center;gap:0.4rem;">
+        ${totalInSlice > 0 ? `<span class="progress-bar"><span class="progress-fill" style="width:${pct}%;background:${progressColor}"></span></span>` : ''}
+        <span class="cnt">${doneInSlice}/${totalInSlice} done</span>
+      </span></div>`;
+
+    if (isCollapsed) {
+      // Collapsed — show nothing below the header
+      if (si < N-1) {
+        const thisL = c.label.replace(/[^\w\s]/g,'').trim();
+        const nextL = pal(si+1,N).label.replace(/[^\w\s]/g,'').trim();
+        h += `<div class="divider"><div class="ln"></div><div class="lb">— ${thisL} / ${nextL} —</div><div class="ln"></div></div>`;
+      }
+      return;
+    }
+
+    const byA = {};
+    ids.forEach(i => { (byA[stories[i].act] = byA[stories[i].act] || []).push(i); });
+
+    for (let a = 0; a < numActs; a++) {
+      h += `<div class="col" data-act="${a}" data-slice="${si}">`;
+      (byA[a]||[]).forEach(i => {
+        const s = stories[i];
+        const selected = sel.has(i) ? ' sel' : '';
+        const draggable = !isSlicing ? 'draggable="true"' : '';
+        const doneClass = s.done ? ' done' : '';
+        const placeholderClass = s.placeholder ? ' placeholder' : '';
+        const dimmed = (activePersonaFilter && s.persona !== activePersonaFilter) ? ' dimmed' : '';
+        const focused = (focusedCard === i) ? ' focused' : '';
+        h += `<div class="card${selected}${doneClass}${placeholderClass}${dimmed}${focused}" ${draggable}
+              data-idx="${i}" data-slice="${si}"
+              style="background:${c.cbg};border:1px solid ${c.cb}">
+          <span class="chk">✓</span>
+          ${!isSlicing ? `<span class="grip">⠿</span>
+          <span class="split-btn" data-action="split" title="Split into next slice">✂ split</span>
+          <span class="card-action" data-action="done" title="${s.done ? 'Mark not done' : 'Mark done'}">${s.done ? '↩' : '✅'}</span>
+          <span class="card-action" data-action="del" title="Delete story">🗑</span>
+          <span class="card-action" data-action="edit" title="Edit story">✏️</span>` : ''}
+          <div class="sid">${storyIds[i]}${s.placeholder ? ' <span class="placeholder-badge">gap</span>' : ''} <span class="done-badge">✅</span></div>
+          <div class="stitle">${esc(s.title)}</div>
+          <div class="spers">${esc(s.persona)}</div>
+          <div class="det">
+            ${s.placeholder
+              ? `<h4>Placeholder</h4><p style="font-style:italic;color:#92400e">Gap flagged for next Amigos interview</p>`
+              : `<h4>Story</h4><p><b>As${s.asPrefix ? ' '+s.asPrefix : ''}</b> ${esc(s.as)} <b>I want to</b> ${esc(s.want)} <b>So that</b> ${esc(s.so)}</p>`
+            }
+            ${!s.placeholder && s.ac.length ? '<h4>Acceptance Criteria</h4>'+s.ac.map(a=>`<p class="ac">${esc(a)}</p>`).join('') : ''}
+            ${s.notes && s.notes.length ? `<h4>Notes</h4>${s.notes.map(n => '<p>• ' + esc(n) + '</p>').join('')}` : ''}
+          </div></div>`;
+      });
+      // Add story/placeholder button
+      if (!isSlicing) {
+        h += `<div class="add-btn" data-add-slice="${si}" data-add-act="${a}" title="Add story or placeholder">+ add</div>`;
+      }
+      h += `</div>`;
+    }
+
+    if (si < N-1) {
+      const thisL = c.label.replace(/[^\w\s]/g,'').trim();
+      const nextL = pal(si+1,N).label.replace(/[^\w\s]/g,'').trim();
+      h += `<div class="divider"><div class="ln"></div><div class="lb">— ${thisL} / ${nextL} —</div><div class="ln"></div></div>`;
+    }
+  });
+
+  g.innerHTML = h;
+
+  // Stats
+  const parts = slices.map((ids, i) => `${ids.length} ${pal(i,N).label.replace(/[^\w\s]/g,'').trim().toLowerCase()}`);
+  const doneCount = stories.filter(s => s.done).length;
+  const placeholderCount = stories.filter(s => s.placeholder).length;
+  const doneText = doneCount ? ` · ${doneCount} done` : '';
+  const phText = placeholderCount ? ` · ${placeholderCount} placeholder${placeholderCount > 1 ? 's' : ''}` : '';
+  document.getElementById('statsBar').textContent = parts.join(' · ') + ` · ${stories.length} total` + doneText + phText;
+}
+
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = s || '';
+  return d.innerHTML;
+}
+
+/* ================================================================
+   STATE CHANGE
+   ================================================================ */
+function changed() {
+  slices = slices.filter((ids, i) => ids.length > 0 || i === slices.length - 1);
+  renumber();
+  buildPersonaFilter();
+  draw();
+}
+
+/* ================================================================
+   COLLAPSE / EXPAND SLICES
+   ================================================================ */
+function toggleCollapse(si) {
+  if (collapsedSlices.has(si)) collapsedSlices.delete(si);
+  else collapsedSlices.add(si);
+  draw();
+}
+
+/* ================================================================
+   STORY SPLITTING
+   ================================================================ */
+function splitStory(storyIdx, sliceIdx) {
+  const original = stories[storyIdx];
+  const copy = {
+    title: original.title, done: false, placeholder: false,
+    persona: original.persona, act: original.act, task: original.task,
+    as: original.as, asPrefix: original.asPrefix, want: original.want, so: original.so,
+    ac: [...original.ac],
+    notes: original.notes ? [...original.notes, '[Split — edit AC for this slice]'] : ['[Split — edit AC for this slice]'],
+    init: 0
+  };
+  const newIdx = stories.length;
+  stories.push(copy);
+  storyIds.push('');
+
+  const targetSlice = sliceIdx + 1;
+  if (targetSlice >= slices.length) {
+    slices.splice(slices.length - 1, 0, [newIdx]);
+  } else {
+    slices[targetSlice].push(newIdx);
+  }
+  if (!Array.isArray(original.notes)) original.notes = original.notes ? [original.notes] : [];
+  original.notes.push('[Split — original kept in this slice]');
+
+  changed();
+  toast(`Split "${original.title}" into next slice`);
+}
+
+/* ================================================================
+   DONE TOGGLE
+   ================================================================ */
+function toggleDone(storyIdx) {
+  stories[storyIdx].done = !stories[storyIdx].done;
+  changed();
+  toast(stories[storyIdx].done ? `"${stories[storyIdx].title}" marked done` : `"${stories[storyIdx].title}" marked not done`);
+}
+
+/* ================================================================
+   DELETE STORY
+   ================================================================ */
+function deleteStory(storyIdx, sliceIdx) {
+  const title = stories[storyIdx].title;
+  if (!confirm(`Delete "${title}"? This cannot be undone.`)) return;
+
+  slices[sliceIdx] = slices[sliceIdx].filter(i => i !== storyIdx);
+
+  const oldToNew = {};
+  const newStories = [];
+  stories.forEach((s, oldIdx) => {
+    if (oldIdx === storyIdx) return;
+    oldToNew[oldIdx] = newStories.length;
+    newStories.push(s);
+  });
+  stories = newStories;
+
+  slices = slices.map(ids => ids.map(i => oldToNew[i]).filter(i => i !== undefined));
+
+  const newSel = new Set();
+  sel.forEach(i => { if (oldToNew[i] !== undefined) newSel.add(oldToNew[i]); });
+  sel = newSel;
+
+  if (focusedCard === storyIdx) focusedCard = null;
+  else if (focusedCard !== null && oldToNew[focusedCard] !== undefined) focusedCard = oldToNew[focusedCard];
+
+  changed();
+  toast(`Deleted "${title}"`);
+}
+
+/* ================================================================
+   EDIT / ADD MODAL
+   ================================================================ */
+function openEditModal(storyIdx, sliceIdx) {
+  editingStoryIdx = storyIdx;
+  editingSliceIdx = sliceIdx;
+  editingActIdx = null;
+  const s = stories[storyIdx];
+
+  document.getElementById('modalTitle').textContent = 'Edit Story';
+  document.getElementById('modalDeleteBtn').style.display = '';
+  document.getElementById('modalPlaceholder').checked = !!s.placeholder;
+  document.getElementById('modalTitleInput').value = s.title;
+
+  // Populate persona picker
+  const asPrefix = s.asPrefix || '';
+  const asText = asPrefix ? `${asPrefix} ${s.as}` : s.as;
+  populatePersonaSelect(asText);
+
+  document.getElementById('modalWant').value = s.want || '';
+  document.getElementById('modalSo').value = s.so || '';
+  document.getElementById('modalAc').value = (s.ac || []).join('\n');
+  document.getElementById('modalNotes').value = (s.notes || []).join('\n');
+
+  // Populate activity dropdown
+  const actSel = document.getElementById('modalActivity');
+  actSel.innerHTML = ACTS.map((a, i) => `<option value="${i}"${i === s.act ? ' selected' : ''}>${a.n}</option>`).join('');
+
+  togglePlaceholderFields();
+  document.getElementById('modalOverlay').classList.add('active');
+  document.getElementById('modalTitleInput').focus();
+}
+
+function openAddModal(sliceIdx, actIdx) {
+  editingStoryIdx = null;
+  editingSliceIdx = sliceIdx;
+  editingActIdx = actIdx;
+
+  document.getElementById('modalTitle').textContent = 'Add Story';
+  document.getElementById('modalDeleteBtn').style.display = 'none';
+  document.getElementById('modalPlaceholder').checked = false;
+  document.getElementById('modalTitleInput').value = '';
+  populatePersonaSelect('');
+  document.getElementById('modalWant').value = '';
+  document.getElementById('modalSo').value = '';
+  document.getElementById('modalAc').value = '';
+  document.getElementById('modalNotes').value = '';
+
+  const actSel = document.getElementById('modalActivity');
+  actSel.innerHTML = ACTS.map((a, i) => `<option value="${i}"${i === actIdx ? ' selected' : ''}>${a.n}</option>`).join('');
+
+  togglePlaceholderFields();
+  document.getElementById('modalOverlay').classList.add('active');
+  document.getElementById('modalTitleInput').focus();
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('active');
+  editingStoryIdx = null;
+  editingSliceIdx = null;
+  editingActIdx = null;
+}
+
+function togglePlaceholderFields() {
+  const isPlaceholder = document.getElementById('modalPlaceholder').checked;
+  document.getElementById('placeholderFields').classList.toggle('hidden', isPlaceholder);
+}
+
+document.getElementById('modalPlaceholder').addEventListener('change', togglePlaceholderFields);
+
+// Close modal on overlay click
+document.getElementById('modalOverlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('modalOverlay')) closeModal();
+});
+
+/* Persona picker helpers */
+function getExistingAsValues() {
+  // Collect unique "as" field values (with prefix) from all non-placeholder stories
+  const seen = new Map(); // lowercase → original
+  stories.forEach(s => {
+    if (s.placeholder || !s.as) return;
+    const full = s.asPrefix ? `${s.asPrefix} ${s.as}` : s.as;
+    const key = full.toLowerCase();
+    if (!seen.has(key)) seen.set(key, full);
+  });
+  return [...seen.values()];
+}
+
+function populatePersonaSelect(currentValue) {
+  const sel = document.getElementById('modalAsSelect');
+  const existing = getExistingAsValues();
+  let h = '<option value="">— select persona —</option>';
+  existing.forEach(v => {
+    const selected = v.toLowerCase() === (currentValue || '').toLowerCase() ? ' selected' : '';
+    h += `<option value="${esc(v)}"${selected}>${esc(v)}</option>`;
+  });
+  sel.innerHTML = h;
+
+  // If current value isn't in the list (or empty list), switch to new mode
+  const picker = document.getElementById('personaPicker');
+  const isMatch = existing.some(v => v.toLowerCase() === (currentValue || '').toLowerCase());
+  if (currentValue && !isMatch) {
+    picker.classList.add('adding-new');
+    document.getElementById('modalAsNew').value = currentValue;
+    document.getElementById('personaToggleBtn').textContent = '← pick';
+  } else {
+    picker.classList.remove('adding-new');
+    document.getElementById('modalAsNew').value = '';
+    document.getElementById('personaToggleBtn').textContent = '+ new';
+    // If no existing personas, default to new mode
+    if (!existing.length) {
+      picker.classList.add('adding-new');
+      document.getElementById('modalAsNew').value = currentValue || '';
+      document.getElementById('personaToggleBtn').textContent = '← pick';
+    }
+  }
+}
+
+function togglePersonaInput() {
+  const picker = document.getElementById('personaPicker');
+  const isAdding = picker.classList.contains('adding-new');
+  if (isAdding) {
+    picker.classList.remove('adding-new');
+    document.getElementById('personaToggleBtn').textContent = '+ new';
+  } else {
+    picker.classList.add('adding-new');
+    document.getElementById('personaToggleBtn').textContent = '← pick';
+    document.getElementById('modalAsNew').focus();
+  }
+}
+
+function getModalAsValue() {
+  const picker = document.getElementById('personaPicker');
+  if (picker.classList.contains('adding-new')) {
+    return document.getElementById('modalAsNew').value.trim();
+  }
+  return document.getElementById('modalAsSelect').value;
+}
+
+function parseAsField(rawAs) {
+  // Parse "a parent" → prefix: "a", as: "parent"
+  // Parse "the admin" → prefix: "the", as: "admin"
+  // Parse "Sunday (the system)" → prefix: "", as: "Sunday (the system)"
+  const m = rawAs.match(/^(a|the)\s+(.+)/i);
+  if (m) return { asPrefix: m[1].toLowerCase(), as: m[2].trim() };
+  return { asPrefix: '', as: rawAs.trim() };
+}
+
+function modalSave() {
+  const title = document.getElementById('modalTitleInput').value.trim();
+  if (!title) { document.getElementById('modalTitleInput').focus(); return; }
+
+  const isPlaceholder = document.getElementById('modalPlaceholder').checked;
+  const rawAs = getModalAsValue();
+  const { asPrefix, as } = parseAsField(rawAs);
+  const want = document.getElementById('modalWant').value.trim();
+  const so = document.getElementById('modalSo').value.trim();
+  const ac = document.getElementById('modalAc').value.split('\n').map(l => l.trim()).filter(Boolean);
+  const notes = document.getElementById('modalNotes').value.split('\n').map(l => l.trim()).filter(Boolean);
+  const act = parseInt(document.getElementById('modalActivity').value);
+
+  if (editingStoryIdx !== null) {
+    // Editing existing
+    const s = stories[editingStoryIdx];
+    s.title = title;
+    s.placeholder = isPlaceholder;
+    if (!isPlaceholder) {
+      s.asPrefix = asPrefix;
+      s.as = as;
+      s.want = want;
+      s.so = so;
+      s.ac = ac;
+      derivePersona(s);
+    } else {
+      // Clear story fields for placeholder
+      s.as = ''; s.asPrefix = ''; s.want = ''; s.so = '';
+      s.ac = [];
+      s.persona = '';
+    }
+    s.notes = notes;
+    s.act = act;
+    closeModal();
+    changed();
+    toast(`Updated "${title}"`);
+  } else {
+    // Adding new
+    const newStory = {
+      title, placeholder: isPlaceholder, done: false,
+      asPrefix: isPlaceholder ? '' : asPrefix,
+      as: isPlaceholder ? '' : as,
+      want: isPlaceholder ? '' : want,
+      so: isPlaceholder ? '' : so,
+      ac: isPlaceholder ? [] : ac,
+      notes,
+      persona: '',
+      act, task: '', init: 0
+    };
+    if (!isPlaceholder) derivePersona(newStory);
+
+    const newIdx = stories.length;
+    stories.push(newStory);
+    storyIds.push('');
+    slices[editingSliceIdx].push(newIdx);
+
+    closeModal();
+    changed();
+    toast(`Added "${title}"`);
+  }
+}
+
+/* ================================================================
+   DRAG AND DROP — delegated on grid
+   ================================================================ */
+function onDragStart(e) {
+  if (mode === 'select') { e.preventDefault(); return; }
+  const card = e.target.closest('.card');
+  if (!card) return;
+  dragStory = +card.dataset.idx; dragFromSlice = +card.dataset.slice;
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', dragStory);
+  requestAnimationFrame(() => {
+    card.classList.add('dragging');
+    document.querySelectorAll('.drop-zone').forEach(dz => {
+      if (+dz.dataset.dropSlice !== dragFromSlice) dz.classList.add('visible');
+    });
+  });
+}
+
+function onDragEnd(e) {
+  const card = e.target.closest('.card');
+  if (card) card.classList.remove('dragging');
+  document.querySelectorAll('.drop-zone').forEach(dz => dz.classList.remove('visible','over'));
+  document.querySelectorAll('.slice-hd').forEach(sh => sh.classList.remove('drop-target'));
+  dragStory = null; dragFromSlice = null;
+}
+
+function onDragOver(e) {
+  const target = e.target.closest('.drop-zone, .slice-hd');
+  if (!target) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+  target.classList.add(target.classList.contains('drop-zone') ? 'over' : 'drop-target');
+}
+
+function onDragLeave(e) {
+  const target = e.target.closest('.drop-zone, .slice-hd');
+  if (target) target.classList.remove('over','drop-target');
+}
+
+function onDrop(e) {
+  const target = e.target.closest('.drop-zone, .slice-hd');
+  if (!target) return;
+  e.preventDefault(); target.classList.remove('over','drop-target');
+  if (dragStory === null) return;
+  const targetSlice = +(target.dataset.dropSlice ?? target.dataset.slice);
+  if (isNaN(targetSlice) || targetSlice === dragFromSlice) return;
+  slices[dragFromSlice] = slices[dragFromSlice].filter(i => i !== dragStory);
+  slices[targetSlice].push(dragStory);
+  dragStory = null; dragFromSlice = null;
+  document.querySelectorAll('.drop-zone').forEach(dz => dz.classList.remove('visible','over'));
+  changed(); toast('Story moved');
+}
+
+// Wire drag events once on the grid (delegation)
+const grid = document.getElementById('grid');
+grid.addEventListener('dragstart', onDragStart);
+grid.addEventListener('dragend', onDragEnd);
+grid.addEventListener('dragover', onDragOver);
+grid.addEventListener('dragleave', onDragLeave);
+grid.addEventListener('drop', onDrop);
+
+/* ================================================================
+   CLICK — single delegated handler on grid
+   This is the fix: action buttons are caught BEFORE the card
+   expand/collapse, so clicking ✏️/✅/🗑 never triggers expand.
+   ================================================================ */
+grid.addEventListener('click', e => {
+  // 1. Card action buttons — handle and stop
+  const action = e.target.closest('[data-action]');
+  if (action) {
+    const card = action.closest('.card');
+    if (!card) return;
+    const idx = +card.dataset.idx, si = +card.dataset.slice;
+    switch (action.dataset.action) {
+      case 'done':  toggleDone(idx); break;
+      case 'del':   deleteStory(idx, si); break;
+      case 'edit':  openEditModal(idx, si); break;
+      case 'split': splitStory(idx, si); break;
+    }
+    return;
+  }
+
+  // 2. Add button
+  const addBtn = e.target.closest('.add-btn');
+  if (addBtn) { openAddModal(+addBtn.dataset.addSlice, +addBtn.dataset.addAct); return; }
+
+  // 3. Slice header — collapse toggle
+  const sliceHd = e.target.closest('.slice-hd');
+  if (sliceHd) { toggleCollapse(+sliceHd.dataset.slice); return; }
+
+  // 4. Card body — expand/collapse or select
+  const card = e.target.closest('.card');
+  if (card) {
+    const idx = +card.dataset.idx;
+    if (mode === 'select') {
+      sel.has(idx) ? sel.delete(idx) : sel.add(idx);
+      refreshToolbar(); draw();
+    } else {
+      focusedCard = idx;
+      card.classList.toggle('exp');
+    }
+  }
+});
+
+function beginSlice() {
+  mode = 'select'; sel.clear();
+  document.getElementById('toolbar').classList.add('slicing');
+  document.getElementById('tbMsg').textContent = 'Select stories to keep in current slice. Unselected fall down.';
+  document.getElementById('btnSlice').style.display = 'none';
+  document.getElementById('btnExport').style.display = 'none';
+  document.getElementById('btnImport').style.display = 'none';
+  document.getElementById('btnConfirm').style.display = '';
+  document.getElementById('btnCancel').style.display = '';
+  document.getElementById('tbBadge').style.display = '';
+  refreshToolbar(); draw();
+}
+
+function abortSlice() {
+  mode = 'view'; sel.clear();
+  document.getElementById('toolbar').classList.remove('slicing');
+  document.getElementById('tbMsg').textContent = 'Click to expand · Drag between slices · Hover for actions';
+  document.getElementById('btnSlice').style.display = '';
+  document.getElementById('btnExport').style.display = '';
+  document.getElementById('btnImport').style.display = '';
+  document.getElementById('btnConfirm').style.display = 'none';
+  document.getElementById('btnCancel').style.display = 'none';
+  document.getElementById('tbBadge').style.display = 'none';
+  draw();
+}
+
+function commitSlice() {
+  if (!sel.size) return;
+  const newSlices = [];
+  slices.forEach(ids => {
+    const stay = [], fall = [];
+    ids.forEach(i => { (sel.has(i) ? stay : fall).push(i); });
+    if (!stay.length) { newSlices.push(ids); }
+    else if (!fall.length) { newSlices.push(ids); }
+    else { newSlices.push(stay); newSlices.push(fall); }
+  });
+  slices = newSlices;
+  abortSlice();
+  changed();
+  toast('Sliced');
+}
+
+function refreshToolbar() {
+  document.getElementById('tbBadge').textContent = `${sel.size} selected`;
+  document.getElementById('btnConfirm').disabled = !sel.size;
+}
+
+/* ================================================================
+   KEYBOARD NAVIGATION
+   ================================================================ */
+document.addEventListener('keydown', e => {
+  // Don't capture when modal is open or input is focused
+  if (document.getElementById('modalOverlay').classList.contains('active')) {
+    if (e.key === 'Escape') closeModal();
+    return;
+  }
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+  if (!stories.length) return;
+
+  // Build ordered list of visible story indices
+  const orderedCards = [];
+  slices.forEach((ids, si) => {
+    if (collapsedSlices.has(si)) return;
+    const byA = {};
+    ids.forEach(i => { (byA[stories[i].act] = byA[stories[i].act] || []).push(i); });
+    for (let a = 0; a < ACTS.length; a++) {
+      (byA[a] || []).forEach(i => {
+        if (!activePersonaFilter || stories[i].persona === activePersonaFilter) {
+          orderedCards.push({ idx: i, slice: si });
+        }
+      });
+    }
+  });
+  if (!orderedCards.length) return;
+
+  const currentPos = orderedCards.findIndex(c => c.idx === focusedCard);
+
+  switch(e.key) {
+    case 'ArrowDown':
+    case 'j':
+      e.preventDefault();
+      if (currentPos < 0) focusedCard = orderedCards[0].idx;
+      else if (currentPos < orderedCards.length - 1) focusedCard = orderedCards[currentPos + 1].idx;
+      draw();
+      scrollToFocused();
+      break;
+    case 'ArrowUp':
+    case 'k':
+      e.preventDefault();
+      if (currentPos < 0) focusedCard = orderedCards[orderedCards.length - 1].idx;
+      else if (currentPos > 0) focusedCard = orderedCards[currentPos - 1].idx;
+      draw();
+      scrollToFocused();
+      break;
+    case 'Enter':
+      if (focusedCard !== null) {
+        e.preventDefault();
+        const card = document.querySelector(`.card[data-idx="${focusedCard}"]`);
+        if (card) card.classList.toggle('exp');
+      }
+      break;
+    case 'e':
+    case 'E':
+      if (focusedCard !== null && currentPos >= 0) {
+        e.preventDefault();
+        openEditModal(focusedCard, orderedCards[currentPos].slice);
+      }
+      break;
+    case 'd':
+      if (focusedCard !== null) {
+        e.preventDefault();
+        toggleDone(focusedCard);
+      }
+      break;
+    case 'Delete':
+    case 'Backspace':
+      if (focusedCard !== null && currentPos >= 0) {
+        e.preventDefault();
+        deleteStory(focusedCard, orderedCards[currentPos].slice);
+      }
+      break;
+    case 'Escape':
+      focusedCard = null;
+      draw();
+      break;
+  }
+});
+
+function scrollToFocused() {
+  if (focusedCard === null) return;
+  requestAnimationFrame(() => {
+    const el = document.querySelector(`.card[data-idx="${focusedCard}"]`);
+    if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+}
+
+/* ================================================================
+   EXPORT TO MARKDOWN
+   ================================================================ */
+function exportMarkdown() {
+  const N = slices.length;
+  let md = `# ${projectName} — User Stories\n\n`;
+
+  if (projectVision) md += `## Product Vision\n${projectVision}\n\n`;
+  if (techStack) md += `## Tech Stack\n${techStack}\n\n`;
+  if (personas) md += `## User Personas\n${personas}\n\n`;
+
+  md += `## Story Map Backbone\n\n`;
+  md += `| Activity | ${ACTS.map(a=>a.n).join(' | ')} |\n`;
+  md += `|----------|${ACTS.map(()=>'---').join('|')}|\n`;
+  md += `| Tasks | ${ACTS.map(a=>a.t).join(' | ')} |\n\n`;
+
+  md += `---\n\n## Stories\n\n`;
+
+  slices.forEach((ids, si) => {
+    const c = pal(si, N);
+    md += `### ${c.label}\n\n`;
+
+    const sorted = [...ids].sort((a, b) => stories[a].act - stories[b].act);
+    sorted.forEach(i => {
+      const s = stories[i];
+      const id = storyIds[i];
+      const actName = ACTS[s.act]?.n || 'Unknown';
+
+      if (s.placeholder) {
+        // Placeholder format
+        md += `#### 📌 ${id}: ${s.title}\n`;
+        const pos = s.task ? `${actName} → ${s.task}` : actName;
+        md += `**Story Map Position:** ${pos}\n\n`;
+        if (s.notes && s.notes.length) {
+          md += `**Notes:**\n`;
+          s.notes.forEach(n => { md += `- ${n}\n`; });
+          md += `\n`;
+        }
+        md += `---\n\n`;
+        return;
+      }
+
+      // Regular story format
+      const asPrefix = s.asPrefix !== undefined ? s.asPrefix : 'a';
+      const asLine = asPrefix ? `**As ${asPrefix}** ${s.as}` : `**As** ${s.as}`;
+      const donePrefix = s.done ? '✅ ' : '';
+      md += `#### ${donePrefix}${id}: ${s.title}\n`;
+      md += `${asLine}\n**I want to** ${s.want}\n**So that** ${s.so}\n\n`;
+
+      if (s.ac.length) {
+        md += `**Acceptance Criteria:**\n`;
+        s.ac.forEach(ac => { md += `- ${ac}\n`; });
+        md += `\n`;
+      }
+
+      if (s.notes && s.notes.length) {
+        md += `**Conversation Notes:**\n`;
+        s.notes.forEach(n => { md += `- ${n}\n`; });
+        md += `\n`;
+      }
+
+      const pos = s.task ? `${actName} → ${s.task}` : actName;
+      md += `**Story Map Position:** ${pos}\n\n---\n\n`;
+    });
+  });
+
+  if (openQuestions) md += `## Open Questions\n${openQuestions}\n\n`;
+  if (assumptions) md += `## Assumptions\n${assumptions}\n\n`;
+  if (dependencies) md += `## Dependencies\n${dependencies}\n`;
+
+  const blob = new Blob([md], { type: 'text/markdown' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const now = new Date();
+  const utcDate = now.toISOString().replace(/[-:]/g, '').replace(/T(\d{6}).*/, '-$1');
+  const base = projectName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'stories';
+  a.href = url; a.download = `${utcDate}.${base}-stories.md`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('Exported ' + a.download);
+}
+
+/* ================================================================
+   DEMO DATA
+   ================================================================ */
+
+/* ── Static button wiring ── */
+document.getElementById('btnImport').addEventListener('click', showImport);
+document.getElementById('btnSlice').addEventListener('click', beginSlice);
+document.getElementById('btnExport').addEventListener('click', exportMarkdown);
+document.getElementById('btnConfirm').addEventListener('click', commitSlice);
+document.getElementById('btnCancel').addEventListener('click', abortSlice);
+document.getElementById('demoLink').addEventListener('click', loadDemo);
+document.getElementById('modalCancelBtn').addEventListener('click', closeModal);
+document.getElementById('modalDeleteBtn').addEventListener('click', () => {
+  if (editingStoryIdx !== null && editingSliceIdx !== null) { closeModal(); deleteStory(editingStoryIdx, editingSliceIdx); }
+});
+document.getElementById('modalSaveBtn').addEventListener('click', modalSave);
+document.getElementById('personaToggleBtn').addEventListener('click', togglePersonaInput);
+
+/* ── Filter bar — delegated ── */
+document.getElementById('filterBar').addEventListener('click', e => {
+  const chip = e.target.closest('.filter-chip');
+  if (!chip) return;
+  activePersonaFilter = chip.dataset.filter || null;
+  buildPersonaFilter(); draw();
+});
+
+function loadDemo() {
+  const demoMd = `# Demo Project — User Stories
+
+## Product Vision
+A sample project to demonstrate the story map tool. Import your own stories.md to replace this.
+
+## User Personas
+- **End User:** Someone who uses the product
+- **Admin:** Someone who manages the product
+
+## Story Map Backbone
+
+| Activity | Onboard | Core Action | Review | Settings |
+|----------|---------|-------------|--------|----------|
+| Task 1   | Sign up | Do the thing | See results | Preferences |
+| Task 2   | Configure | Iterate | Export | Notifications |
+
+---
+
+## Stories
+
+### 🎯 Tracer Bullet
+
+#### STORY-001: User registration
+**As a** end user
+**I want to** create an account
+**So that** I can access the product
+
+**Acceptance Criteria:**
+- Given I visit the site, When I click sign up, Then I can create an account
+- Given I have an account, When I log in, Then I see my dashboard
+
+**Conversation Notes:**
+- OAuth only for MVP
+
+**Story Map Position:** Onboard
+
+---
+
+#### STORY-002: Basic configuration
+**As a** end user
+**I want to** set up my preferences during onboarding
+**So that** the product works for my use case
+
+**Acceptance Criteria:**
+- Given I just signed up, When I complete onboarding, Then my preferences are saved
+
+**Story Map Position:** Onboard
+
+---
+
+#### STORY-003: Core workflow
+**As a** end user
+**I want to** perform the main action
+**So that** I get value from the product
+
+**Acceptance Criteria:**
+- Given I am logged in, When I trigger the action, Then the system processes it
+- Given processing is complete, When I check results, Then I see the output
+
+**Story Map Position:** Core Action
+
+---
+
+#### ✅ STORY-004: View results
+**As a** end user
+**I want to** see what the system produced
+**So that** I can verify it worked
+
+**Acceptance Criteria:**
+- Given actions have been processed, When I view results, Then I see them listed
+
+**Story Map Position:** Review
+
+---
+
+#### 📌 PLACEHOLDER: Error handling for core action
+**Story Map Position:** Core Action
+
+**Notes:**
+- Need to discuss what happens when processing fails
+- Flagged during story mapping — no interview yet
+
+---
+
+### 📦 Slice 2
+
+#### STORY-005: Export data
+**As a** end user
+**I want to** export my results
+**So that** I can use them elsewhere
+
+**Story Map Position:** Review
+
+---
+
+#### STORY-006: Notification preferences
+**As a** end user
+**I want to** control when I get notified
+**So that** I'm not overwhelmed
+
+**Story Map Position:** Settings
+
+---
+
+#### 📌 PLACEHOLDER: Iterate on results
+**Story Map Position:** Core Action
+
+**Notes:**
+- Users will probably want to tweak and re-run
+
+---
+
+### 🧊 Icebox
+
+#### STORY-007: Admin dashboard
+**As an** admin
+**I want to** see system-wide metrics
+**So that** I can monitor health
+
+**Story Map Position:** Settings
+
+---
+
+## Open Questions
+- [ ] What notification channels to support?
+- [ ] How should error recovery work?
+
+## Assumptions
+- Users have email accounts
+`;
+  importData(demoMd);
+}
+</script>
+</body>
+</html>
