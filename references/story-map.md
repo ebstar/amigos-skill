@@ -4,7 +4,7 @@ A standalone HTML tool for visualising and rearranging User Stories produced by 
 
 ## Quick Start
 
-1. Open `story-map.html` in any modern browser
+1. Open `assets/story-map.html` in any modern browser
 2. Drop your `stories.md` onto the import screen (or click to browse)
 3. Your stories appear as cards on a grid: activities across the top, slices down the side
 4. Edit visually — slice, drag, split, mark done

@@ -34,7 +34,7 @@ The output is a structured markdown document containing a story map backbone, pr
 ```
 
 1. **Interview** — Amigos skill produces `stories.md`
-2. **Visualise** — Open `story-map.html`, import `stories.md`, rearrange until the slices feel right
+2. **Visualise** — Open `assets/story-map.html`, import `stories.md`, rearrange until the slices feel right
 3. **Export** — Download updated markdown
 4. **Build** — Feed `stories.md` to your coding agent; acceptance criteria become test cases
 5. **Track** — Mark stories done in either the story map or the markdown — the status round-trips
@@ -48,9 +48,9 @@ Copy the `amigos/` folder into your agent's skills directory:
 cp -r amigos/ /path/to/your/skills/amigos/
 ```
 
-The skill needs only the `SKILL.md` file. No dependencies, no scripts, no build step.
+The skill needs `SKILL.md` plus the `scripts/` directory for CLI features. No external dependencies, no build step.
 
-The companion `story-map.html` is a standalone browser tool — see [story-map/README.md](story-map/README.md).
+The companion `story-map.html` is a standalone browser tool — see [references/story-map.md](references/story-map.md).
 
 ## Usage
 
@@ -123,7 +123,7 @@ Stories prefixed with `✅` are marked as done. This status is preserved through
 
 The interview works identically in both environments. What changes is the I/O:
 
-- **Chat interface** — Interview in chat. Stories download as markdown. Open `story-map.html` in your browser to visualise.
+- **Chat interface** — Interview in chat. Stories download as markdown. Open `assets/story-map.html` in your browser to visualise.
 - **CLI / terminal** — Interview in terminal. The agent writes `stories.md` to your project directory. Acceptance criteria feed directly into TDD.
 
 ## The Interview
@@ -150,9 +150,12 @@ One question at a time. Summarise-and-check every few exchanges. Challenge gentl
 amigos/
 ├── README.md                  ← you are here
 ├── SKILL.md                   ← the skill (this is what the agent reads)
-└── story-map/
-    ├── README.md              ← story map documentation
-    └── story-map.html         ← standalone visual story mapping tool
+├── scripts/
+│   └── stories                ← CLI tool for story markdown management
+├── assets/
+│   └── story-map.html         ← standalone visual story mapping tool
+└── references/
+    └── story-map.md           ← story map documentation
 ```
 
 ## Licence
