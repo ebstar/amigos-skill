@@ -613,7 +613,7 @@ function parseMarkdown(md) {
     if (!currentStory) return;
 
     // As a / I want to / So that
-    const asMatch = line.match(/^\*\*As\s*(a|the)?\*\*\s*(.+)/i);
+    const asMatch = line.match(/^\*\*As\s*(a|an|the)?\*\*\s*(.+)/i);
     if (asMatch) {
       currentStory.asPrefix = asMatch[1] ? asMatch[1].toLowerCase() : '';
       currentStory.as = asMatch[2].trim();
@@ -1153,9 +1153,10 @@ function getModalAsValue() {
 
 function parseAsField(rawAs) {
   // Parse "a team lead" → prefix: "a", as: "team lead"
+  // Parse "an admin" → prefix: "an", as: "admin"
   // Parse "the admin" → prefix: "the", as: "admin"
   // Parse "MyApp (the system)" → prefix: "", as: "MyApp (the system)"
-  const m = rawAs.match(/^(a|the)\s+(.+)/i);
+  const m = rawAs.match(/^(a|an|the)\s+(.+)/i);
   if (m) return { asPrefix: m[1].toLowerCase(), as: m[2].trim() };
   return { asPrefix: '', as: rawAs.trim() };
 }

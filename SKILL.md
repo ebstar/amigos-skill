@@ -386,13 +386,7 @@ The story map is a separate, reusable HTML tool (`assets/story-map.html`) that t
 
 **The markdown format is the contract** between this skill and the story map tool. Both must produce identical structure so the round-trip works cleanly. The format is defined in the Primary Output section above.
 
-**Story map features:**
-- **Import:** Drag-and-drop or browse for a stories.md file
-- **Slice thinner (✂️):** Select stories to keep in current slice, unselected fall to a new slice below
-- **Drag and drop:** Move any story between slices by dragging
-- **Story splitting:** Hover a card and click "split" to duplicate it into the next slice (for splitting by acceptance criteria)
-- **Auto-renumbering:** Story IDs are recalculated after every state change — sequential within slices, left to right across the backbone
-- **Export to markdown (📄):** Downloads the current state as a clean, renumbered markdown file that can be re-imported
+For full story map documentation (features, grid layout, slice colours, markdown contract), see `references/story-map.md`.
 
 ---
 
@@ -436,14 +430,6 @@ This skill produces artefacts that work in any environment. The interview proces
 5. Export overwrites `stories.md` in the project directory
 6. The agent reads `stories.md` back for elaboration or coding
 7. Loop: terminal → files → browser → files → terminal
-
-### Story Map Features
-The HTML story map supports:
-- **Slice thinner (✂️):** Select stories to keep, unselected fall to a new slice below
-- **Drag and drop:** Move any story between slices by dragging
-- **Story splitting:** Hover a card and click "split" to duplicate it into the next slice (for splitting by acceptance criteria)
-- **Auto-renumbering:** Story IDs are recalculated after every state change — sequential within slices, left to right across the backbone
-- **Export to markdown (📄):** Downloads the current state as a clean, renumbered markdown file
 
 ### Feeding Stories to Your Coding Agent
 Each story in the exported markdown becomes a coding task:

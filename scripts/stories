@@ -23,6 +23,18 @@ VERSION = "2.0.0"
 
 # ── Data model helpers ────────────────────────────────────────────────
 
+def _parse_as_field(raw):
+    """Split 'a developer' into ('a', 'developer'), 'the admin' into ('the', 'admin')."""
+    low = raw.lower()
+    if low.startswith("a "):
+        return "a", raw[2:]
+    if low.startswith("an "):
+        return "an", raw[3:]
+    if low.startswith("the "):
+        return "the", raw[4:]
+    return "", raw
+
+
 def empty_story():
     return {
         "title": "",
@@ -545,19 +557,7 @@ def _json_to_data(raw):
             story["task"] = s_raw.get("task", "")
 
             # Parse "as" field: extract prefix (a/the/an/empty) and remainder
-            as_raw = s_raw.get("as", "")
-            if as_raw.lower().startswith("a "):
-                story["as_prefix"] = "a"
-                story["as"] = as_raw[2:]
-            elif as_raw.lower().startswith("an "):
-                story["as_prefix"] = "an"
-                story["as"] = as_raw[3:]
-            elif as_raw.lower().startswith("the "):
-                story["as_prefix"] = "the"
-                story["as"] = as_raw[4:]
-            else:
-                story["as_prefix"] = ""
-                story["as"] = as_raw
+            story["as_prefix"], story["as"] = _parse_as_field(s_raw.get("as", ""))
 
             stories.append(story)
 
@@ -772,19 +772,7 @@ def cmd_add(args):
         story["activity"] = s_raw.get("activity", "")
         story["task"] = s_raw.get("task", "")
 
-        as_raw = s_raw.get("as", "")
-        if as_raw.lower().startswith("a "):
-            story["as_prefix"] = "a"
-            story["as"] = as_raw[2:]
-        elif as_raw.lower().startswith("an "):
-            story["as_prefix"] = "an"
-            story["as"] = as_raw[3:]
-        elif as_raw.lower().startswith("the "):
-            story["as_prefix"] = "the"
-            story["as"] = as_raw[4:]
-        else:
-            story["as_prefix"] = ""
-            story["as"] = as_raw
+        story["as_prefix"], story["as"] = _parse_as_field(s_raw.get("as", ""))
 
         data["slices"][target_idx]["stories"].append(story)
 
@@ -819,19 +807,7 @@ def cmd_edit(args):
 
     # Handle "as" field specially (parse prefix)
     if "as" in changes:
-        as_raw = changes["as"]
-        if as_raw.lower().startswith("a "):
-            story["as_prefix"] = "a"
-            story["as"] = as_raw[2:]
-        elif as_raw.lower().startswith("an "):
-            story["as_prefix"] = "an"
-            story["as"] = as_raw[3:]
-        elif as_raw.lower().startswith("the "):
-            story["as_prefix"] = "the"
-            story["as"] = as_raw[4:]
-        else:
-            story["as_prefix"] = ""
-            story["as"] = as_raw
+        story["as_prefix"], story["as"] = _parse_as_field(changes["as"])
 
     if "as_prefix" in changes:
         story["as_prefix"] = changes["as_prefix"]
