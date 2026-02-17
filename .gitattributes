@@ -1,0 +1,3 @@
+# Force LF line endings for the Python script to prevent shebang breakage
+# on Windows checkouts with core.autocrlf=true
+scripts/stories text eol=lf

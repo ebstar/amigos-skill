@@ -1,0 +1,924 @@
+#!/usr/bin/env python3
+"""stories — CLI tool for managing user story markdown files.
+
+Usage:
+  stories create <output-file>          Generate stories.md from JSON on stdin
+  stories info <file>                   Print summary (story count by slice)
+  stories delete <file> <id>            Delete story by ID, renumber, write back
+  stories add <file>                    Append stories from JSON on stdin
+  stories edit <file> <id>              Update story fields from JSON on stdin
+  stories move <file> <id> <slice>      Move story to a different slice
+  stories done <file> <id>              Toggle done/undone status
+  stories renumber <file>               Re-sort and renumber all stories
+
+Part of the Amigos skill toolkit.
+"""
+
+import json
+import re
+import sys
+
+VERSION = "2.0.0"
+
+
+# ── Data model helpers ────────────────────────────────────────────────
+
+def _parse_as_field(raw):
+    """Split 'a developer' into ('a', 'developer'), 'the admin' into ('the', 'admin')."""
+    low = raw.lower()
+    if low.startswith("a "):
+        return "a", raw[2:]
+    if low.startswith("an "):
+        return "an", raw[3:]
+    if low.startswith("the "):
+        return "the", raw[4:]
+    return "", raw
+
+
+def empty_story():
+    return {
+        "title": "",
+        "as_prefix": "",
+        "as": "",
+        "want": "",
+        "so": "",
+        "ac": [],
+        "notes": [],
+        "activity": "",
+        "task": "",
+        "placeholder": False,
+        "done": False,
+    }
+
+
+# ── Markdown parser ──────────────────────────────────────────────────
+
+def parse_markdown(text):
+    """Parse a stories markdown file into the internal data model.
+
+    Ported from story-map.html parseMarkdown() with adjustments for
+    the Python data model (as_prefix/as split, activity as string).
+    """
+    lines = text.split("\n")
+
+    data = {
+        "name": "",
+        "vision": "",
+        "tech_stack": "",
+        "personas": "",
+        "backbone": [],
+        "slices": [],
+        "open_questions": "",
+        "assumptions": "",
+        "dependencies": "",
+    }
+
+    # Extract project name from first H1
+    for line in lines:
+        if re.match(r"^#\s+", line) and not line.startswith("##"):
+            name = re.sub(r"^#\s+", "", line)
+            name = re.sub(r"\s*[—–-]\s*User Stories\s*$", "", name, flags=re.IGNORECASE).strip()
+            data["name"] = name
+            break
+
+    # Split into H2 sections
+    sections = {}
+    current_section = ""
+    current_lines = []
+
+    for line in lines:
+        m = re.match(r"^##\s+(.+)", line)
+        if m and not line.startswith("###"):
+            if current_section:
+                sections[current_section] = "\n".join(current_lines)
+            current_section = m.group(1).strip().lower()
+            current_lines = []
+        else:
+            current_lines.append(line)
+    if current_section:
+        sections[current_section] = "\n".join(current_lines)
+
+    # Vision, Tech Stack, Personas (raw markdown)
+    data["vision"] = sections.get("product vision", "").strip()
+    data["tech_stack"] = sections.get("tech stack", "").strip()
+    data["personas"] = sections.get("user personas", "").strip()
+
+    # Backbone — parse the markdown table
+    bb_section = sections.get("story map backbone", "")
+    table_lines = [l for l in bb_section.split("\n") if l.strip().startswith("|")]
+
+    if len(table_lines) >= 2:
+        def parse_cells(line):
+            parts = line.split("|")
+            if parts and parts[0].strip() == "":
+                parts = parts[1:]
+            if parts and parts[-1].strip() == "":
+                parts = parts[:-1]
+            return [c.strip() for c in parts]
+
+        header_cells = parse_cells(table_lines[0])
+        act_names = header_cells[1:]  # skip "Activity" label column
+
+        # Collect task rows (skip header and separator)
+        task_rows = table_lines[2:]
+        act_tasks = [[] for _ in act_names]
+        for row in task_rows:
+            cells = parse_cells(row)
+            for i, cell in enumerate(cells[1:]):  # skip row label
+                if cell and i < len(act_tasks):
+                    act_tasks[i].append(cell)
+
+        data["backbone"] = [
+            {"activity": name, "tasks": " · ".join(tasks)}
+            for name, tasks in zip(act_names, act_tasks)
+        ]
+
+    # Build activity index for position parsing
+    act_index = {}
+    for i, b in enumerate(data["backbone"]):
+        act_index[b["activity"].lower()] = i
+
+    # Stories — parse H3 slices containing H4 stories
+    stories_section = sections.get("stories", "")
+    story_lines = stories_section.split("\n")
+
+    current_slice_stories = None
+    current_slice_label = None
+    current_story = None
+    current_field = ""
+
+    def finish_story():
+        nonlocal current_story, current_field
+        if current_story and current_story["title"] and current_slice_stories is not None:
+            current_story["ac"] = [x for x in current_story["ac"] if x]
+            current_story["notes"] = [x for x in current_story["notes"] if x]
+            current_slice_stories.append(current_story)
+        current_story = None
+        current_field = ""
+
+    def finish_slice():
+        nonlocal current_slice_stories, current_slice_label
+        finish_story()
+        if current_slice_label is not None and current_slice_stories is not None:
+            data["slices"].append({
+                "label": current_slice_label,
+                "stories": current_slice_stories,
+            })
+        current_slice_stories = None
+        current_slice_label = None
+
+    for line in story_lines:
+        # Slice header (H3)
+        slice_match = re.match(r"^###\s+(.+)", line)
+        if slice_match and not line.startswith("####"):
+            finish_slice()
+            raw_label = slice_match.group(1).strip()
+            current_slice_label = _parse_slice_label(raw_label)
+            current_slice_stories = []
+            continue
+
+        # Placeholder story header
+        ph_match = re.match(r"^####\s+📌\s*(?:PLACEHOLDER|STORY-\d+):\s*(.+)", line)
+        if ph_match:
+            finish_story()
+            current_story = empty_story()
+            current_story["title"] = ph_match.group(1).strip()
+            current_story["placeholder"] = True
+            continue
+
+        # Regular story header
+        story_match = re.match(r"^####\s+(?:✅\s*)?(?:STORY-\d+:\s*)?(.+)", line)
+        if story_match and not ph_match:
+            finish_story()
+            is_done = bool(re.match(r"^####\s+✅", line))
+            clean_title = story_match.group(1).strip()
+            clean_title = re.sub(r"^~~|~~$", "", clean_title)
+            clean_title = re.sub(r"✅\s*", "", clean_title).strip()
+            current_story = empty_story()
+            current_story["title"] = clean_title
+            current_story["done"] = is_done
+            continue
+
+        if current_story is None:
+            continue
+
+        # As a / I want to / So that
+        as_match = re.match(r"^\*\*As\s*(a|an|the)?\*\*\s*(.+)", line, re.IGNORECASE)
+        if as_match:
+            current_story["as_prefix"] = (as_match.group(1) or "").lower()
+            current_story["as"] = as_match.group(2).strip()
+            continue
+
+        want_match = re.match(r"^\*\*I\s+want(?:\s+to)?\*\*\s*(.+)", line, re.IGNORECASE)
+        if want_match:
+            current_story["want"] = want_match.group(1).strip()
+            continue
+
+        so_match = re.match(r"^\*\*So\s+that\*\*\s*(.+)", line, re.IGNORECASE)
+        if so_match:
+            current_story["so"] = so_match.group(1).strip()
+            continue
+
+        # Section headers within a story
+        if re.match(r"^\*\*Acceptance Criteria:?\*\*", line, re.IGNORECASE):
+            current_field = "ac"
+            continue
+        if re.match(r"^\*\*(?:Conversation )?Notes:?\*\*", line, re.IGNORECASE):
+            current_field = "notes"
+            continue
+        if re.match(r"^\*\*Story Map Position:?\*\*", line, re.IGNORECASE):
+            pos_text = re.sub(r"^\*\*Story Map Position:?\*\*\s*", "", line, flags=re.IGNORECASE).strip()
+            if pos_text:
+                _parse_position(current_story, pos_text, data["backbone"], act_index)
+            current_field = ""  # position is always single-line
+            continue
+
+        # Content lines
+        if current_field == "ac":
+            bullet = re.match(r"^[-*]\s+(.+)", line)
+            if bullet:
+                current_story["ac"].append(bullet.group(1).strip())
+        elif current_field == "notes":
+            bullet = re.match(r"^[-*]\s+(.+)", line)
+            if bullet:
+                current_story["notes"].append(bullet.group(1).strip())
+
+    finish_slice()
+
+    # Footer sections (raw markdown)
+    data["open_questions"] = sections.get("open questions", "").strip()
+    data["assumptions"] = sections.get("assumptions", "").strip()
+    data["dependencies"] = sections.get("dependencies", "").strip()
+
+    return data
+
+
+def _parse_slice_label(raw):
+    """Convert display label to internal label.
+
+    '🎯 Tracer Bullet' → 'tracer'
+    '📦 Slice 2'       → 'slice2'
+    '🧊 Icebox'        → 'icebox'
+    """
+    # Strip emoji prefixes
+    clean = re.sub(r"^[🎯📦🧊]\s*", "", raw).strip()
+    low = clean.lower()
+
+    if low == "tracer bullet" or low == "tracer":
+        return "tracer"
+    if low == "icebox":
+        return "icebox"
+    m = re.match(r"slice\s*(\d+)", low)
+    if m:
+        return f"slice{m.group(1)}"
+    return low
+
+
+def _parse_position(story, pos_text, backbone, act_index):
+    """Parse 'Activity → Task' position text into story fields."""
+    for b in backbone:
+        if pos_text.lower().startswith(b["activity"].lower()):
+            story["activity"] = b["activity"]
+            arrow = re.search(r"→\s*(.+)", pos_text)
+            if arrow:
+                story["task"] = arrow.group(1).strip()
+            return
+    # Fallback: use full text as activity
+    arrow = re.search(r"→\s*(.+)", pos_text)
+    if arrow:
+        activity_part = pos_text[:pos_text.index("→")].strip()
+        story["activity"] = activity_part
+        story["task"] = arrow.group(1).strip()
+    else:
+        story["activity"] = pos_text
+
+
+# ── Markdown writer ──────────────────────────────────────────────────
+
+def write_markdown(data):
+    """Convert the internal data model to formatted markdown.
+
+    Produces output identical to the bash script's build_markdown()
+    and story-map.html's exportMarkdown().
+    """
+    parts = []
+
+    # Title
+    parts.append(f"# {data['name']} — User Stories\n")
+
+    # Vision
+    if data.get("vision"):
+        parts.append(f"## Product Vision\n{data['vision']}\n")
+
+    # Tech Stack
+    if data.get("tech_stack"):
+        parts.append(f"## Tech Stack\n{data['tech_stack']}\n")
+
+    # Personas
+    if data.get("personas"):
+        parts.append(f"## User Personas\n{data['personas']}\n")
+
+    # Backbone table
+    backbone = data.get("backbone", [])
+    if backbone:
+        header = "| Activity | " + " | ".join(b["activity"] for b in backbone) + " |"
+        sep = "|----------|" + "|".join("---" for _ in backbone) + "|"
+        tasks = "| Tasks | " + " | ".join(b.get("tasks", "") for b in backbone) + " |"
+        parts.append(f"## Story Map Backbone\n\n{header}\n{sep}\n{tasks}\n")
+
+    # Stories section
+    parts.append("---\n\n## Stories\n")
+
+    story_counter = 1
+    for sl in data.get("slices", []):
+        label = sl.get("label", "")
+        parts.append(_slice_header(label) + "\n")
+
+        for story in sl.get("stories", []):
+            story_id = f"STORY-{story_counter:03d}"
+            story_counter += 1
+
+            if story.get("placeholder"):
+                parts.append(_write_placeholder(story_id, story))
+            else:
+                parts.append(_write_story(story_id, story))
+
+    # Footer sections
+    if data.get("open_questions"):
+        parts.append(f"## Open Questions\n{data['open_questions']}\n")
+
+    if data.get("assumptions"):
+        parts.append(f"## Assumptions\n{data['assumptions']}\n")
+
+    if data.get("dependencies"):
+        parts.append(f"## Dependencies\n{data['dependencies']}\n")
+
+    return "\n".join(parts)
+
+
+def _slice_header(label):
+    """Map internal slice label to display header."""
+    if label == "tracer":
+        return "### 🎯 Tracer Bullet"
+    if label == "icebox":
+        return "### 🧊 Icebox"
+    m = re.match(r"slice(\d+)", label)
+    if m:
+        return f"### 📦 Slice {m.group(1)}"
+    return f"### 📦 {label}"
+
+
+def _write_placeholder(story_id, story):
+    """Format a placeholder story."""
+    lines = [f"#### 📌 {story_id}: {story['title']}"]
+
+    activity = story.get("activity", "")
+    task = story.get("task", "")
+    pos = f"{activity} → {task}" if task else activity
+    lines.append(f"**Story Map Position:** {pos}\n")
+
+    notes = story.get("notes", [])
+    if notes:
+        lines.append("**Notes:**")
+        for n in notes:
+            lines.append(f"- {n}")
+        lines.append("")
+
+    lines.append("---\n")
+    return "\n".join(lines)
+
+
+def _write_story(story_id, story):
+    """Format a regular story."""
+    done_prefix = "✅ " if story.get("done") else ""
+    lines = [f"#### {done_prefix}{story_id}: {story['title']}"]
+
+    as_prefix = story.get("as_prefix", "")
+    as_text = story.get("as", "")
+    if as_prefix:
+        lines.append(f"**As {as_prefix}** {as_text}")
+    else:
+        lines.append(f"**As** {as_text}")
+
+    lines.append(f"**I want to** {story.get('want', '')}")
+    lines.append(f"**So that** {story.get('so', '')}\n")
+
+    ac = story.get("ac", [])
+    if ac:
+        lines.append("**Acceptance Criteria:**")
+        for criterion in ac:
+            lines.append(f"- {criterion}")
+        lines.append("")
+
+    notes = story.get("notes", [])
+    if notes:
+        lines.append("**Conversation Notes:**")
+        for n in notes:
+            lines.append(f"- {n}")
+        lines.append("")
+
+    activity = story.get("activity", "")
+    task = story.get("task", "")
+    pos = f"{activity} → {task}" if task else activity
+    lines.append(f"**Story Map Position:** {pos}\n")
+
+    lines.append("---\n")
+    return "\n".join(lines)
+
+
+# ── Renumber ─────────────────────────────────────────────────────────
+
+def renumber(data):
+    """Sort stories within each slice by backbone activity order, in place.
+
+    Returns the data for convenience.
+    """
+    # Build activity index
+    act_index = {}
+    for i, b in enumerate(data.get("backbone", [])):
+        act_index[b["activity"].lower()] = i
+
+    for sl in data.get("slices", []):
+        sl["stories"].sort(
+            key=lambda s: act_index.get(s.get("activity", "").lower(), 999)
+        )
+
+    return data
+
+
+# ── Story lookup ─────────────────────────────────────────────────────
+
+def _parse_story_id(id_str):
+    """Parse 'STORY-008', '8', or '008' into a 1-based story number."""
+    clean = id_str.strip().upper()
+    m = re.match(r"STORY-(\d+)", clean)
+    if m:
+        return int(m.group(1))
+    try:
+        return int(id_str.strip())
+    except ValueError:
+        die(f"Invalid story ID: {id_str}")
+
+
+def _find_story(data, story_num):
+    """Find a story by its 1-based global number.
+
+    Returns (slice_index, story_index_within_slice, story_dict).
+    """
+    counter = 1
+    for si, sl in enumerate(data["slices"]):
+        for sti, story in enumerate(sl["stories"]):
+            if counter == story_num:
+                return si, sti, story
+            counter += 1
+    die(f"STORY-{story_num:03d} not found (have {counter - 1} stories)")
+
+
+def _total_stories(data):
+    return sum(len(sl["stories"]) for sl in data.get("slices", []))
+
+
+def _find_slice(data, label):
+    """Find a slice by label (case-insensitive). Returns slice index or dies."""
+    target = label.lower().strip()
+    for i, sl in enumerate(data["slices"]):
+        if sl["label"].lower() == target:
+            return i
+    # Try matching without 'slice' prefix — e.g. '2' matches 'slice2'
+    m = re.match(r"^(\d+)$", target)
+    if m:
+        target_num = f"slice{m.group(1)}"
+        for i, sl in enumerate(data["slices"]):
+            if sl["label"].lower() == target_num:
+                return i
+    die(f"Slice '{label}' not found. Available: {', '.join(sl['label'] for sl in data['slices'])}")
+
+
+# ── JSON input conversion ────────────────────────────────────────────
+
+def _json_to_data(raw):
+    """Convert create-command JSON to internal data model.
+
+    Handles the differences between JSON input format (personas as list,
+    backbone tasks as list, footer sections as lists) and internal format
+    (personas as raw markdown, backbone tasks as string, footer as raw markdown).
+    """
+    data = {
+        "name": raw.get("name", ""),
+        "vision": raw.get("vision", ""),
+        "tech_stack": raw.get("tech_stack", ""),
+        "personas": "",
+        "backbone": [],
+        "slices": [],
+        "open_questions": "",
+        "assumptions": "",
+        "dependencies": "",
+    }
+
+    # Personas: list of {name, desc} → raw markdown
+    personas = raw.get("personas", [])
+    if isinstance(personas, list) and personas:
+        lines = []
+        for p in personas:
+            if isinstance(p, dict):
+                lines.append(f"- **{p.get('name', '')}:** {p.get('desc', '')}")
+            elif isinstance(p, str):
+                lines.append(p)
+        data["personas"] = "\n".join(lines)
+    elif isinstance(personas, str):
+        data["personas"] = personas
+
+    # Backbone: list of {activity, tasks: [...]} → {activity, tasks: "a · b"}
+    for b in raw.get("backbone", []):
+        tasks = b.get("tasks", [])
+        if isinstance(tasks, list):
+            tasks_str = " · ".join(tasks)
+        else:
+            tasks_str = str(tasks)
+        data["backbone"].append({"activity": b.get("activity", ""), "tasks": tasks_str})
+
+    # Slices and stories
+    act_index = {}
+    for i, b in enumerate(data["backbone"]):
+        act_index[b["activity"].lower()] = i
+
+    for sl_raw in raw.get("slices", []):
+        stories = []
+        for s_raw in sl_raw.get("stories", []):
+            story = empty_story()
+            story["title"] = s_raw.get("title", "")
+            story["placeholder"] = s_raw.get("placeholder", False)
+            story["done"] = s_raw.get("done", False)
+            story["want"] = s_raw.get("want", "")
+            story["so"] = s_raw.get("so", "")
+            story["ac"] = s_raw.get("ac", [])
+            story["notes"] = s_raw.get("notes", [])
+            story["activity"] = s_raw.get("activity", "")
+            story["task"] = s_raw.get("task", "")
+
+            # Parse "as" field: extract prefix (a/the/an/empty) and remainder
+            story["as_prefix"], story["as"] = _parse_as_field(s_raw.get("as", ""))
+
+            stories.append(story)
+
+        # Sort stories by activity index
+        stories.sort(key=lambda s: act_index.get(s["activity"].lower(), 999))
+
+        data["slices"].append({
+            "label": sl_raw.get("label", ""),
+            "stories": stories,
+        })
+
+    # Footer sections: list → raw markdown
+    oq = raw.get("open_questions", [])
+    if isinstance(oq, list):
+        data["open_questions"] = "\n".join(f"- [ ] {q}" for q in oq) if oq else ""
+    else:
+        data["open_questions"] = str(oq) if oq else ""
+
+    assumptions = raw.get("assumptions", [])
+    if isinstance(assumptions, list):
+        data["assumptions"] = "\n".join(f"- {a}" for a in assumptions) if assumptions else ""
+    else:
+        data["assumptions"] = str(assumptions) if assumptions else ""
+
+    deps = raw.get("dependencies", [])
+    if isinstance(deps, list):
+        data["dependencies"] = "\n".join(f"- {d}" for d in deps) if deps else ""
+    else:
+        data["dependencies"] = str(deps) if deps else ""
+
+    return data
+
+
+# ── File I/O ─────────────────────────────────────────────────────────
+
+def read_file(path):
+    with open(path, "r", encoding="utf-8") as f:
+        return f.read()
+
+
+def write_file(path, content):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(content)
+
+
+def read_stdin_json():
+    try:
+        return json.load(sys.stdin)
+    except json.JSONDecodeError as e:
+        die(f"Invalid JSON on stdin: {e}")
+
+
+# ── CLI helpers ──────────────────────────────────────────────────────
+
+def die(msg):
+    print(f"Error: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def usage():
+    print(__doc__.strip())
+    sys.exit(0)
+
+
+# ── Commands ─────────────────────────────────────────────────────────
+
+def cmd_create(args):
+    """Generate stories.md from JSON on stdin."""
+    if not args:
+        die("Usage: stories create <output-file>")
+
+    output = args[0]
+    raw = read_stdin_json()
+    data = _json_to_data(raw)
+    md = write_markdown(data)
+    write_file(output, md)
+
+    total = _total_stories(data)
+    slices = len(data["slices"])
+    print(f"Created {output} ({total} stories across {slices} slices)")
+
+
+def cmd_info(args):
+    """Print summary of a stories file."""
+    if not args:
+        die("Usage: stories info <file>")
+
+    text = read_file(args[0])
+    data = parse_markdown(text)
+
+    name = data["name"] or "Untitled"
+    total = _total_stories(data)
+    slice_count = len(data["slices"])
+
+    print(f"{name} — {total} stories across {slice_count} slices\n")
+
+    # Build activity index for grouping
+    act_index = {}
+    for i, b in enumerate(data["backbone"]):
+        act_index[b["activity"].lower()] = b["activity"]
+
+    for sl in data["slices"]:
+        label = sl["label"]
+        header = _slice_header(label).replace("### ", "")
+        story_count = len(sl["stories"])
+        print(f"{header}: {story_count} stories")
+
+        # Group by activity
+        by_activity = {}
+        for s in sl["stories"]:
+            act = s.get("activity", "Unknown")
+            by_activity[act] = by_activity.get(act, 0) + 1
+        if by_activity:
+            parts = [f"{act}: {count}" for act, count in by_activity.items()]
+            print("  " + "  |  ".join(parts))
+
+        print()
+
+    # Footer summary
+    footer_parts = []
+    oq = data.get("open_questions", "")
+    if oq:
+        count = len([l for l in oq.split("\n") if l.strip().startswith("- ")])
+        footer_parts.append(f"Open questions: {count}")
+    assumptions = data.get("assumptions", "")
+    if assumptions:
+        count = len([l for l in assumptions.split("\n") if l.strip().startswith("- ")])
+        footer_parts.append(f"Assumptions: {count}")
+    deps = data.get("dependencies", "")
+    if deps:
+        count = len([l for l in deps.split("\n") if l.strip().startswith("- ")])
+        footer_parts.append(f"Dependencies: {count}")
+    if footer_parts:
+        print("  |  ".join(footer_parts))
+
+
+def cmd_delete(args):
+    """Delete a story by ID, renumber, write back."""
+    if len(args) < 2:
+        die("Usage: stories delete <file> <id>")
+
+    filepath = args[0]
+    story_num = _parse_story_id(args[1])
+
+    text = read_file(filepath)
+    data = parse_markdown(text)
+
+    si, sti, story = _find_story(data, story_num)
+    title = story["title"]
+    data["slices"][si]["stories"].pop(sti)
+
+    # Remove empty slices
+    data["slices"] = [sl for sl in data["slices"] if sl["stories"]]
+
+    renumber(data)
+    write_file(filepath, write_markdown(data))
+
+    remaining = _total_stories(data)
+    print(f"Deleted STORY-{story_num:03d}: {title}")
+    print(f"{remaining} stories remaining, renumbered STORY-001 to STORY-{remaining:03d}")
+
+
+def cmd_add(args):
+    """Append stories from JSON on stdin to a target slice."""
+    if not args:
+        die("Usage: stories add <file> < input.json")
+
+    filepath = args[0]
+    text = read_file(filepath)
+    data = parse_markdown(text)
+
+    raw = read_stdin_json()
+    target_label = raw.get("slice", "").lower().strip()
+    new_stories_raw = raw.get("stories", [])
+
+    if not new_stories_raw:
+        die("No stories in JSON input")
+
+    # Find or create target slice
+    target_idx = None
+    for i, sl in enumerate(data["slices"]):
+        if sl["label"].lower() == target_label:
+            target_idx = i
+            break
+
+    if target_idx is None:
+        # Try numeric match
+        m = re.match(r"^(\d+)$", target_label)
+        if m:
+            num_label = f"slice{m.group(1)}"
+            for i, sl in enumerate(data["slices"]):
+                if sl["label"].lower() == num_label:
+                    target_idx = i
+                    break
+
+    if target_idx is None:
+        # Create new slice
+        data["slices"].append({"label": target_label or "slice2", "stories": []})
+        target_idx = len(data["slices"]) - 1
+
+    # Convert and append stories
+    # Build a temporary data structure to use _json_to_data's story parsing
+    for s_raw in new_stories_raw:
+        story = empty_story()
+        story["title"] = s_raw.get("title", "")
+        story["placeholder"] = s_raw.get("placeholder", False)
+        story["done"] = s_raw.get("done", False)
+        story["want"] = s_raw.get("want", "")
+        story["so"] = s_raw.get("so", "")
+        story["ac"] = s_raw.get("ac", [])
+        story["notes"] = s_raw.get("notes", [])
+        story["activity"] = s_raw.get("activity", "")
+        story["task"] = s_raw.get("task", "")
+
+        story["as_prefix"], story["as"] = _parse_as_field(s_raw.get("as", ""))
+
+        data["slices"][target_idx]["stories"].append(story)
+
+    renumber(data)
+    write_file(filepath, write_markdown(data))
+
+    total = _total_stories(data)
+    added = len(new_stories_raw)
+    print(f"Added {added} stories to {data['slices'][target_idx]['label']}")
+    print(f"{total} stories total, renumbered STORY-001 to STORY-{total:03d}")
+
+
+def cmd_edit(args):
+    """Update specific fields of one story from JSON on stdin."""
+    if len(args) < 2:
+        die("Usage: stories edit <file> <id> < input.json")
+
+    filepath = args[0]
+    story_num = _parse_story_id(args[1])
+
+    text = read_file(filepath)
+    data = parse_markdown(text)
+
+    si, sti, story = _find_story(data, story_num)
+
+    changes = read_stdin_json()
+
+    # Merge only provided fields
+    for key in ["title", "want", "so", "ac", "notes", "activity", "task", "placeholder", "done"]:
+        if key in changes:
+            story[key] = changes[key]
+
+    # Handle "as" field specially (parse prefix)
+    if "as" in changes:
+        story["as_prefix"], story["as"] = _parse_as_field(changes["as"])
+
+    if "as_prefix" in changes:
+        story["as_prefix"] = changes["as_prefix"]
+
+    renumber(data)
+    write_file(filepath, write_markdown(data))
+
+    print(f"Updated STORY-{story_num:03d}: {story['title']}")
+    changed_fields = [k for k in changes if k != "as" or "as_prefix" not in changes]
+    print(f"Changed fields: {', '.join(changed_fields)}")
+
+
+def cmd_move(args):
+    """Move a story to a different slice."""
+    if len(args) < 3:
+        die("Usage: stories move <file> <id> <target-slice>")
+
+    filepath = args[0]
+    story_num = _parse_story_id(args[1])
+    target_label = args[2]
+
+    text = read_file(filepath)
+    data = parse_markdown(text)
+
+    si, sti, story = _find_story(data, story_num)
+    target_si = _find_slice(data, target_label)
+
+    if si == target_si:
+        die(f"STORY-{story_num:03d} is already in {data['slices'][si]['label']}")
+
+    # Remove from current slice, add to target
+    data["slices"][si]["stories"].pop(sti)
+    data["slices"][target_si]["stories"].append(story)
+
+    # Remove empty slices
+    data["slices"] = [sl for sl in data["slices"] if sl["stories"]]
+
+    renumber(data)
+    write_file(filepath, write_markdown(data))
+
+    total = _total_stories(data)
+    print(f"Moved STORY-{story_num:03d}: {story['title']} → {target_label}")
+    print(f"{total} stories, renumbered STORY-001 to STORY-{total:03d}")
+
+
+def cmd_done(args):
+    """Toggle done/undone status of a story."""
+    if len(args) < 2:
+        die("Usage: stories done <file> <id>")
+
+    filepath = args[0]
+    story_num = _parse_story_id(args[1])
+
+    text = read_file(filepath)
+    data = parse_markdown(text)
+
+    si, sti, story = _find_story(data, story_num)
+
+    story["done"] = not story["done"]
+    status = "done ✅" if story["done"] else "undone"
+
+    write_file(filepath, write_markdown(data))
+    print(f"STORY-{story_num:03d}: {story['title']} → {status}")
+
+
+def cmd_renumber(args):
+    """Re-sort and renumber all stories."""
+    if not args:
+        die("Usage: stories renumber <file>")
+
+    filepath = args[0]
+    text = read_file(filepath)
+    data = parse_markdown(text)
+
+    renumber(data)
+    write_file(filepath, write_markdown(data))
+
+    total = _total_stories(data)
+    print(f"Renumbered {total} stories (STORY-001 to STORY-{total:03d})")
+
+
+# ── Main ─────────────────────────────────────────────────────────────
+
+def main():
+    args = sys.argv[1:]
+
+    if not args or args[0] in ("-h", "--help", "help"):
+        usage()
+    if args[0] == "--version":
+        print(f"stories {VERSION}")
+        sys.exit(0)
+
+    cmd = args[0]
+    rest = args[1:]
+
+    commands = {
+        "create": cmd_create,
+        "info": cmd_info,
+        "delete": cmd_delete,
+        "add": cmd_add,
+        "edit": cmd_edit,
+        "move": cmd_move,
+        "done": cmd_done,
+        "renumber": cmd_renumber,
+    }
+
+    if cmd in commands:
+        commands[cmd](rest)
+    else:
+        die(f"Unknown command: {cmd}. Run 'stories help' for usage.")
+
+
+if __name__ == "__main__":
+    main()
