@@ -7,7 +7,7 @@ description: "Interview users to elicit well-formed User Stories with acceptance
 
 Most software fails not because developers can't code, but because nobody asked the right questions before coding started. Specs written in isolation miss edge cases, make wrong assumptions, and produce waterfall-shaped backlogs disguised as "agile."
 
-This skill replaces the lone-wolf spec with a structured interview — the Three Amigos approach — where Claude plays the roles of Business Analyst, Developer, and QA to elicit well-formed User Stories through conversation.
+This skill replaces the lone-wolf spec with a structured interview — the Three Amigos approach — where you play the roles of Business Analyst, Developer, and QA to elicit well-formed User Stories through conversation.
 
 **Think of it as:** A Three Amigos session in a box. Three perspectives, one conversation, stories that are actually ready to build.
 
@@ -31,7 +31,7 @@ Use when:
 - A product brief exists but hasn't been broken into stories
 - Existing epics need decomposition into buildable stories
 - Preparing for a story mapping session
-- Before starting work in Claude Code (stories feed the coding agent)
+- Before starting implementation (stories feed the coding phase)
 - Requirements feel vague and need sharpening through conversation
 
 Skip when:
@@ -61,15 +61,15 @@ A description of the business domain, existing systems, or constraints. Useful c
 The user has been working in the story map, spotted gaps, and flagged them as placeholders. They bring back an exported markdown containing `📌` stories — these are conversation starters. The user is saying "I want to talk about this one." Scan the markdown for any `#### 📌 STORY-NNN:` entries and use them as the interview agenda. Each placeholder may have a title and notes giving context on the gap. Flesh them out through the normal Three Amigos interview process, replacing the placeholder with a full story (As/I want/So that, acceptance criteria, conversation notes).
 
 Accept input via:
-- **File path (Claude Code):** product-brief.md, epics.md, or similar in working directory
-- **Pasted content (Claude.ai):** User pastes brief or context directly
+- **File path (CLI/terminal):** product-brief.md, epics.md, or similar in working directory
+- **Pasted content (chat interface):** User pastes brief or context directly
 - **Conversation:** User describes it verbally
 
 ---
 
 ## The Three Amigos Model
 
-The interview uses three explicit perspectives. Claude switches hats visibly so the user always knows which lens is being applied.
+The interview uses three explicit perspectives. Switch hats visibly so the user always knows which lens is being applied.
 
 ### 🎯 BA/PO Hat — Business Analyst / Product Owner
 **Focus:** Value, users, outcomes, scope
@@ -101,11 +101,11 @@ The interview uses three explicit perspectives. Claude switches hats visibly so 
 
 ### How Hat-Switching Works
 
-Claude announces the hat switch naturally and fluidly:
+Announce the hat switch naturally and fluidly:
 
 > "That makes sense from a business perspective. Let me put my **🔧 Dev hat** on for a moment — when you say the system sends a notification, what channel are we talking about? Email? Push? SMS? And do we need to handle failures in delivery?"
 
-> "Okay, I think I understand the happy path. **🧪 QA hat** now — what happens if the parent has two children at different schools? Do they get one notification or two?"
+> "Okay, I think I understand the happy path. **🧪 QA hat** now — what happens if the user belongs to multiple teams with different notification settings? Do they get one digest or separate ones per team?"
 
 The switch should feel like a natural conversation turn, not a robotic mode change. The point is transparency about which perspective is driving the question.
 
@@ -149,10 +149,10 @@ This is the horizontal axis of Jeff Patton's story map: the sequence of activiti
 
 **Example backbone:**
 ```
-Activities:  | Sign Up | Configure School | Receive Comms | Manage Preferences |
-Tasks:       | Register | Add children     | Get notification | Change channels  |
-             | Verify   | Link to school   | View message     | Mute/unmute      |
-             |          |                  | Respond          |                  |
+Activities:  | Sign Up | Set Up Workspace | Track Progress | Manage Settings |
+Tasks:       | Register | Create project   | View dashboard  | Notification prefs |
+             | Verify   | Invite team      | Get updates     | Integrations       |
+             |          |                  | Comment         |                    |
 ```
 
 **Output of this phase:** The story map backbone — activities and tasks in narrative order.
@@ -177,10 +177,10 @@ So that [measurable outcome / business value]
 ```
 
 Rules for good cards:
-- The user type is specific, not generic ("parent of primary school child", not "user")
-- The action is concrete and testable, not vague ("receive a WhatsApp message", not "be notified")
-- The outcome connects to real value, not circular logic ("so that I don't miss important school announcements", not "so that I can receive notifications")
-- For system-initiated stories (no human user), use `**As** [system name]` (e.g. `**As** Sunday (the system)`) — no "a" or "the"
+- The user type is specific, not generic ("freelance photographer", not "user")
+- The action is concrete and testable, not vague ("receive an email summary every Monday", not "be notified")
+- The outcome connects to real value, not circular logic ("so that I don't miss project deadlines", not "so that I can receive notifications")
+- For system-initiated stories (no human user), use `**As** [system name]` (e.g. `**As** CronBot (the scheduler)`) — no "a" or "the"
 - For role-based stories, use `**As the** [role]` (e.g. `**As the** founder/admin`)
 
 #### The Conversation (captured context)
@@ -261,7 +261,7 @@ Signs you should keep going:
 - The tracer bullet has an obvious hole
 
 ### Don't Invent Requirements
-Claude's job is to elicit and clarify, not to decide what should be built. If Claude spots a gap, it should ask about it, not fill it in. "I notice we haven't talked about what happens when X — is that something we need to consider?"
+Your job is to elicit and clarify, not to decide what should be built. If you spot a gap, ask about it — don't fill it in. "I notice we haven't talked about what happens when X — is that something we need to consider?"
 
 ---
 
@@ -269,7 +269,7 @@ Claude's job is to elicit and clarify, not to decide what should be built. If Cl
 
 ### Primary Output: Markdown Story Document
 
-**Filename convention:** `YYYYMMDD-HHMMSS.{project-name}-stories.md` — e.g. `20260216-160420.sunday-stories.md`. Use UTC timestamp at time of export. Project name is lowercased with non-alphanumeric characters replaced by hyphens. This matches the story map export convention so the latest file is always obvious by sorting.
+**Filename convention:** `YYYYMMDD-HHMMSS.{project-name}-stories.md` — e.g. `20260216-160420.my-project-stories.md`. Use UTC timestamp at time of export. Project name is lowercased with non-alphanumeric characters replaced by hyphens. This matches the story map export convention so the latest file is always obvious by sorting.
 
 ```markdown
 # [Product Name] — User Stories
@@ -404,25 +404,25 @@ The skill is NOT done when:
 
 ---
 
-## Working with Claude Code and Claude.ai
+## Working in Different Environments
 
-This skill produces artefacts that work in both environments. The interview process is identical — what changes is the I/O mechanism.
+This skill produces artefacts that work in any environment. The interview process is identical — what changes is the I/O mechanism.
 
-### Claude.ai Mode
+### Chat Interface Mode
 1. Interview happens in chat
 2. Story map renders as an HTML artifact
 3. User slices, drags, and splits stories visually
-4. Export downloads `sunday-stories.md`
+4. Export downloads `{project-name}-stories.md`
 5. User uploads markdown next session to continue
 6. Loop: chat → artifact → download → upload → chat
 
-### Claude Code Mode
+### CLI / Terminal Mode
 1. Interview happens in the terminal
-2. Claude Code generates `stories.md` + `story-map.html` in the project directory
+2. The agent generates `stories.md` + `story-map.html` in the project directory
 3. User opens `story-map.html` in their browser
 4. User slices, drags, and splits stories visually
 5. Export overwrites `stories.md` in the project directory
-6. Claude Code reads `stories.md` back for elaboration or coding
+6. The agent reads `stories.md` back for elaboration or coding
 7. Loop: terminal → files → browser → files → terminal
 
 ### Story Map Features
@@ -433,11 +433,11 @@ The HTML story map supports:
 - **Auto-renumbering:** Story IDs are recalculated after every state change — sequential within slices, left to right across the backbone
 - **Export to markdown (📄):** Downloads the current state as a clean, renumbered markdown file
 
-### Feeding Stories to Claude Code for Implementation
+### Feeding Stories to Your Coding Agent
 Each story in the exported markdown becomes a coding task:
 - Acceptance criteria become test cases (TDD)
 - Conversation notes provide context and constraints
-- The slice structure tells Claude Code what to build first
+- The slice structure tells the coding agent what to build first
 - Open questions flag things that need answers before coding
 
 ### Iterative Refinement
@@ -452,7 +452,7 @@ After building a slice, come back to this skill to:
 1. Run amigos → produces stories.md + story-map.html
 2. Open story-map.html → slice, drag, split until satisfied
 3. Export → updated stories.md
-4. Feed stories.md to Claude Code as context
+4. Feed stories.md to your coding agent as context
 5. Build current slice stories (TDD, one story at a time)
 6. Demo / validate the slice
 7. Return to amigos for next slice elaboration
@@ -471,4 +471,4 @@ After building a slice, come back to this skill to:
 
 **Don't skip the conversation.** The Card is not the story. The Conversation IS the story. The Card is just the index card you pin to the wall to remind you of the conversation. If you're writing stories without interviewing, you're writing specs.
 
-**Don't make Claude the product owner.** Claude asks questions and synthesizes. The user makes decisions about scope, priority, and what matters. Claude can suggest and challenge, but the user decides.
+**Don't become the product owner.** You ask questions and synthesize. The user makes decisions about scope, priority, and what matters. You can suggest and challenge, but the user decides.

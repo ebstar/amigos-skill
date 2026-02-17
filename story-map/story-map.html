@@ -181,18 +181,23 @@
   .card.done .done-badge { display: inline; }
   .done-badge { display: none; font-size: 0.62rem; margin-left: 0.3rem; }
   /* Card action buttons — icon only, tight spacing */
+  .card-actions {
+    position: absolute; bottom: 4px; left: 5px;
+    display: none; gap: 2px; align-items: center;
+  }
+  .card-actions .split-btn {
+    position: absolute; right: 5px; bottom: 0; left: auto;
+  }
   .card-action, .split-btn {
-    position: absolute; bottom: 4px;
     font-size: 0.62rem; color: #999; cursor: pointer; padding: 0.1rem 0.2rem;
-    border-radius: 3px; display: none; background: #fff;
+    border-radius: 3px; background: #fff;
     border: 1px solid #ddd; line-height: 1;
   }
-  .card:hover .card-action, .card:hover .split-btn { display: block; z-index: 2; }
-  .card.sel .card-action, .card.sel .split-btn { display: none; }
-  .card-action[data-action="done"]  { left: 5px; }
-  .card-action[data-action="del"]   { left: 28px; }
-  .card-action[data-action="edit"]  { left: 51px; }
-  .split-btn { right: 5px; font-size: 0.58rem; }
+  .card:hover .card-actions { display: flex; z-index: 2; }
+  .card.sel .card-actions { display: none; }
+  .split-btn { position: absolute; bottom: 4px; right: 5px; font-size: 0.58rem; display: none; }
+  .card:hover .split-btn { display: block; z-index: 2; }
+  .card.sel .split-btn { display: none; }
   .card-action[data-action="done"]:hover  { color: #16a34a; border-color: #16a34a; }
   .card-action[data-action="del"]:hover   { color: #dc2626; border-color: #dc2626; }
   .card-action[data-action="edit"]:hover  { color: #3b82f6; border-color: #3b82f6; }
@@ -370,10 +375,10 @@
         <select id="modalAsSelect">
           <!-- populated dynamically -->
         </select>
-        <input type="text" class="new-persona-input" id="modalAsNew" placeholder="e.g. a parent of primary school child">
+        <input type="text" class="new-persona-input" id="modalAsNew" placeholder="e.g. a registered user">
         <button type="button" class="persona-toggle-btn" id="personaToggleBtn">+ new</button>
       </div>
-      <div class="hint">Prefix with a/the — e.g. "a parent" or "the admin"</div>
+      <div class="hint">Prefix with a/the — e.g. "a team lead" or "the admin"</div>
 
       <label for="modalWant">I want to</label>
       <input type="text" id="modalWant" placeholder="concrete action">
@@ -431,6 +436,50 @@ let focusedCard = null;          // story index for keyboard nav
 let editingStoryIdx = null;      // null = adding new
 let editingSliceIdx = null;
 let editingActIdx = null;
+
+/* ================================================================
+   DOM CACHE
+   ================================================================ */
+const $ = {
+  importScreen:    document.getElementById('importScreen'),
+  importError:     document.getElementById('importError'),
+  dropArea:        document.getElementById('dropArea'),
+  fileInput:       document.getElementById('fileInput'),
+  demoLink:        document.getElementById('demoLink'),
+  mapView:         document.getElementById('mapView'),
+  mapTitle:        document.getElementById('mapTitle'),
+  mapVision:       document.getElementById('mapVision'),
+  toolbar:         document.getElementById('toolbar'),
+  tbMsg:           document.getElementById('tbMsg'),
+  tbBadge:         document.getElementById('tbBadge'),
+  btnImport:       document.getElementById('btnImport'),
+  btnSlice:        document.getElementById('btnSlice'),
+  btnExport:       document.getElementById('btnExport'),
+  btnConfirm:      document.getElementById('btnConfirm'),
+  btnCancel:       document.getElementById('btnCancel'),
+  filterBar:       document.getElementById('filterBar'),
+  statsBar:        document.getElementById('statsBar'),
+  grid:            document.getElementById('grid'),
+  toast:           document.getElementById('toast'),
+  kbHint:          document.getElementById('kbHint'),
+  modalOverlay:    document.getElementById('modalOverlay'),
+  modalTitle:      document.getElementById('modalTitle'),
+  modalPlaceholder:document.getElementById('modalPlaceholder'),
+  modalTitleInput: document.getElementById('modalTitleInput'),
+  placeholderFields:document.getElementById('placeholderFields'),
+  personaPicker:   document.getElementById('personaPicker'),
+  modalAsSelect:   document.getElementById('modalAsSelect'),
+  modalAsNew:      document.getElementById('modalAsNew'),
+  personaToggleBtn:document.getElementById('personaToggleBtn'),
+  modalWant:       document.getElementById('modalWant'),
+  modalSo:         document.getElementById('modalSo'),
+  modalAc:         document.getElementById('modalAc'),
+  modalNotes:      document.getElementById('modalNotes'),
+  modalActivity:   document.getElementById('modalActivity'),
+  modalCancelBtn:  document.getElementById('modalCancelBtn'),
+  modalDeleteBtn:  document.getElementById('modalDeleteBtn'),
+  modalSaveBtn:    document.getElementById('modalSaveBtn'),
+};
 
 /* ================================================================
    MARKDOWN PARSER
@@ -624,12 +673,9 @@ function parseMarkdown(md) {
 }
 
 function derivePersona(story) {
-  const a = (story.as || '').toLowerCase();
-  if (a.includes('system') || a.includes('sunday')) story.persona = '⚙️ System';
-  else if (a.includes('founder') || a.includes('admin')) story.persona = '🔧 Admin';
-  else if (a.includes('partner') || a.includes('dad')) story.persona = '👨 Partner';
-  else if (a) story.persona = '👩 ' + story.as.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-  else story.persona = '';
+  const a = (story.as || '').trim();
+  if (!a) { story.persona = ''; return; }
+  story.persona = '👤 ' + a.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 }
 
 /* ================================================================
@@ -669,14 +715,14 @@ function importData(md) {
   activePersonaFilter = null;
   focusedCard = null;
 
-  document.querySelector('.grid').style.gridTemplateColumns =
+  $.grid.style.gridTemplateColumns =
     `repeat(${ACTS.length}, minmax(${Math.max(160, Math.floor(900/ACTS.length))}px, 1fr))`;
 
-  document.getElementById('importScreen').style.display = 'none';
-  document.getElementById('mapView').classList.add('active');
-  document.getElementById('mapTitle').textContent = projectName + ' — Story Map';
-  document.getElementById('mapVision').textContent = projectVision;
-  document.getElementById('kbHint').style.display = '';
+  $.importScreen.style.display = 'none';
+  $.mapView.classList.add('active');
+  $.mapTitle.textContent = projectName + ' — Story Map';
+  $.mapVision.textContent = projectVision;
+  $.kbHint.style.display = '';
 
   renumber();
   buildPersonaFilter();
@@ -686,43 +732,41 @@ function importData(md) {
 }
 
 function showError(msg) {
-  const el = document.getElementById('importError');
+  const el = $.importError;
   el.textContent = msg;
   el.style.display = 'block';
 }
 
 function showImport() {
   if (!confirm('Import a new file? Current changes will be lost unless you export first.')) return;
-  document.getElementById('mapView').classList.remove('active');
-  document.getElementById('importScreen').style.display = '';
-  document.getElementById('importError').style.display = 'none';
-  document.getElementById('kbHint').style.display = 'none';
+  $.mapView.classList.remove('active');
+  $.importScreen.style.display = '';
+  $.importError.style.display = 'none';
+  $.kbHint.style.display = 'none';
   stories = []; ACTS = []; slices = [];
 }
 
 /* ================================================================
    FILE HANDLING
    ================================================================ */
-document.getElementById('fileInput').addEventListener('change', e => {
-  const file = e.target.files[0];
-  if (!file) return;
-  document.getElementById('importError').style.display = 'none';
+function readFile(file) {
+  $.importError.style.display = 'none';
   const reader = new FileReader();
   reader.onload = ev => importData(ev.target.result);
   reader.readAsText(file);
+}
+
+$.fileInput.addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (file) readFile(file);
 });
 
-const dropArea = document.getElementById('dropArea');
-dropArea.addEventListener('dragover', e => { e.preventDefault(); dropArea.classList.add('over'); });
-dropArea.addEventListener('dragleave', () => dropArea.classList.remove('over'));
-dropArea.addEventListener('drop', e => {
-  e.preventDefault(); dropArea.classList.remove('over');
+$.dropArea.addEventListener('dragover', e => { e.preventDefault(); $.dropArea.classList.add('over'); });
+$.dropArea.addEventListener('dragleave', () => $.dropArea.classList.remove('over'));
+$.dropArea.addEventListener('drop', e => {
+  e.preventDefault(); $.dropArea.classList.remove('over');
   const file = e.dataTransfer.files[0];
-  if (!file) return;
-  document.getElementById('importError').style.display = 'none';
-  const reader = new FileReader();
-  reader.onload = ev => importData(ev.target.result);
-  reader.readAsText(file);
+  if (file) readFile(file);
 });
 
 /* ================================================================
@@ -749,6 +793,8 @@ function pal(i, total) {
   return { ...p, label: `📦 Slice ${i+1}` };
 }
 
+function palLabel(c) { return c.label.replace(/[^\w\s]/g, '').trim(); }
+
 /* ================================================================
    RENUMBERING
    ================================================================ */
@@ -768,7 +814,7 @@ function renumber() {
    TOAST
    ================================================================ */
 function toast(msg) {
-  const t = document.getElementById('toast');
+  const t = $.toast;
   t.textContent = msg;
   t.classList.add('show');
   setTimeout(() => t.classList.remove('show'), 2200);
@@ -780,7 +826,7 @@ function toast(msg) {
 function buildPersonaFilter() {
   const personas = new Set();
   stories.forEach(s => { if (s.persona) personas.add(s.persona); });
-  const bar = document.getElementById('filterBar');
+  const bar = $.filterBar;
   if (personas.size < 2) { bar.innerHTML = ''; return; }
 
   let h = '<span class="filter-label">Filter:</span>';
@@ -795,8 +841,46 @@ function buildPersonaFilter() {
 /* ================================================================
    RENDER
    ================================================================ */
+function groupByActivity(ids) {
+  const byA = {};
+  ids.forEach(i => { (byA[stories[i].act] = byA[stories[i].act] || []).push(i); });
+  return byA;
+}
+
+function renderCard(i, si, c, isSlicing) {
+  const s = stories[i];
+  const selected = sel.has(i) ? ' sel' : '';
+  const draggable = !isSlicing ? 'draggable="true"' : '';
+  const doneClass = s.done ? ' done' : '';
+  const placeholderClass = s.placeholder ? ' placeholder' : '';
+  const dimmed = (activePersonaFilter && s.persona !== activePersonaFilter) ? ' dimmed' : '';
+  const focused = (focusedCard === i) ? ' focused' : '';
+  return `<div class="card${selected}${doneClass}${placeholderClass}${dimmed}${focused}" ${draggable}
+        data-idx="${i}" data-slice="${si}"
+        style="background:${c.cbg};border:1px solid ${c.cb}">
+    <span class="chk">✓</span>
+    ${!isSlicing ? `<span class="grip">⠿</span>
+    <span class="split-btn" data-action="split" title="Split into next slice">✂ split</span>
+    <span class="card-actions">
+      <span class="card-action" data-action="done" title="${s.done ? 'Mark not done' : 'Mark done'}">${s.done ? '↩' : '✅'}</span>
+      <span class="card-action" data-action="del" title="Delete story">🗑</span>
+      <span class="card-action" data-action="edit" title="Edit story">✏️</span>
+    </span>` : ''}
+    <div class="sid">${storyIds[i]}${s.placeholder ? ' <span class="placeholder-badge">gap</span>' : ''} <span class="done-badge">✅</span></div>
+    <div class="stitle">${esc(s.title)}</div>
+    <div class="spers">${esc(s.persona)}</div>
+    <div class="det">
+      ${s.placeholder
+        ? `<h4>Placeholder</h4><p style="font-style:italic;color:#92400e">Gap flagged for next Amigos interview</p>`
+        : `<h4>Story</h4><p><b>As${s.asPrefix ? ' '+s.asPrefix : ''}</b> ${esc(s.as)} <b>I want to</b> ${esc(s.want)} <b>So that</b> ${esc(s.so)}</p>`
+      }
+      ${!s.placeholder && s.ac.length ? '<h4>Acceptance Criteria</h4>'+s.ac.map(a=>`<p class="ac">${esc(a)}</p>`).join('') : ''}
+      ${s.notes && s.notes.length ? `<h4>Notes</h4>${s.notes.map(n => '<p>• ' + esc(n) + '</p>').join('')}` : ''}
+    </div></div>`;
+}
+
 function draw() {
-  const g = document.getElementById('grid');
+  const g = $.grid;
   let h = '';
   const N = slices.length;
   const isSlicing = mode === 'select';
@@ -815,7 +899,7 @@ function draw() {
     const pct = totalInSlice ? Math.round((doneInSlice / totalInSlice) * 100) : 0;
     const progressColor = pct === 100 ? '#22c55e' : c.bdr;
 
-    h += `<div class="drop-zone" data-drop-slice="${si}" id="dz-${si}">Drop here → ${c.label.replace(/[^\w\s]/g,'').trim()}</div>`;
+    h += `<div class="drop-zone" data-drop-slice="${si}" id="dz-${si}">Drop here → ${palLabel(c)}</div>`;
     h += `<div class="slice-hd" data-slice="${si}" style="background:${c.bg};border-color:${c.bdr};color:${c.fg}">
       <span><span class="chevron${isCollapsed ? ' collapsed' : ''}">▼</span>${c.label}</span>
       <span style="display:flex;align-items:center;gap:0.4rem;">
@@ -826,47 +910,16 @@ function draw() {
     if (isCollapsed) {
       // Collapsed — show nothing below the header
       if (si < N-1) {
-        const thisL = c.label.replace(/[^\w\s]/g,'').trim();
-        const nextL = pal(si+1,N).label.replace(/[^\w\s]/g,'').trim();
-        h += `<div class="divider"><div class="ln"></div><div class="lb">— ${thisL} / ${nextL} —</div><div class="ln"></div></div>`;
+        h += `<div class="divider"><div class="ln"></div><div class="lb">— ${palLabel(c)} / ${palLabel(pal(si+1,N))} —</div><div class="ln"></div></div>`;
       }
       return;
     }
 
-    const byA = {};
-    ids.forEach(i => { (byA[stories[i].act] = byA[stories[i].act] || []).push(i); });
+    const byA = groupByActivity(ids);
 
     for (let a = 0; a < numActs; a++) {
       h += `<div class="col" data-act="${a}" data-slice="${si}">`;
-      (byA[a]||[]).forEach(i => {
-        const s = stories[i];
-        const selected = sel.has(i) ? ' sel' : '';
-        const draggable = !isSlicing ? 'draggable="true"' : '';
-        const doneClass = s.done ? ' done' : '';
-        const placeholderClass = s.placeholder ? ' placeholder' : '';
-        const dimmed = (activePersonaFilter && s.persona !== activePersonaFilter) ? ' dimmed' : '';
-        const focused = (focusedCard === i) ? ' focused' : '';
-        h += `<div class="card${selected}${doneClass}${placeholderClass}${dimmed}${focused}" ${draggable}
-              data-idx="${i}" data-slice="${si}"
-              style="background:${c.cbg};border:1px solid ${c.cb}">
-          <span class="chk">✓</span>
-          ${!isSlicing ? `<span class="grip">⠿</span>
-          <span class="split-btn" data-action="split" title="Split into next slice">✂ split</span>
-          <span class="card-action" data-action="done" title="${s.done ? 'Mark not done' : 'Mark done'}">${s.done ? '↩' : '✅'}</span>
-          <span class="card-action" data-action="del" title="Delete story">🗑</span>
-          <span class="card-action" data-action="edit" title="Edit story">✏️</span>` : ''}
-          <div class="sid">${storyIds[i]}${s.placeholder ? ' <span class="placeholder-badge">gap</span>' : ''} <span class="done-badge">✅</span></div>
-          <div class="stitle">${esc(s.title)}</div>
-          <div class="spers">${esc(s.persona)}</div>
-          <div class="det">
-            ${s.placeholder
-              ? `<h4>Placeholder</h4><p style="font-style:italic;color:#92400e">Gap flagged for next Amigos interview</p>`
-              : `<h4>Story</h4><p><b>As${s.asPrefix ? ' '+s.asPrefix : ''}</b> ${esc(s.as)} <b>I want to</b> ${esc(s.want)} <b>So that</b> ${esc(s.so)}</p>`
-            }
-            ${!s.placeholder && s.ac.length ? '<h4>Acceptance Criteria</h4>'+s.ac.map(a=>`<p class="ac">${esc(a)}</p>`).join('') : ''}
-            ${s.notes && s.notes.length ? `<h4>Notes</h4>${s.notes.map(n => '<p>• ' + esc(n) + '</p>').join('')}` : ''}
-          </div></div>`;
-      });
+      (byA[a]||[]).forEach(i => { h += renderCard(i, si, c, isSlicing); });
       // Add story/placeholder button
       if (!isSlicing) {
         h += `<div class="add-btn" data-add-slice="${si}" data-add-act="${a}" title="Add story or placeholder">+ add</div>`;
@@ -875,28 +928,23 @@ function draw() {
     }
 
     if (si < N-1) {
-      const thisL = c.label.replace(/[^\w\s]/g,'').trim();
-      const nextL = pal(si+1,N).label.replace(/[^\w\s]/g,'').trim();
-      h += `<div class="divider"><div class="ln"></div><div class="lb">— ${thisL} / ${nextL} —</div><div class="ln"></div></div>`;
+      h += `<div class="divider"><div class="ln"></div><div class="lb">— ${palLabel(c)} / ${palLabel(pal(si+1,N))} —</div><div class="ln"></div></div>`;
     }
   });
 
   g.innerHTML = h;
 
   // Stats
-  const parts = slices.map((ids, i) => `${ids.length} ${pal(i,N).label.replace(/[^\w\s]/g,'').trim().toLowerCase()}`);
+  const parts = slices.map((ids, i) => `${ids.length} ${palLabel(pal(i,N)).toLowerCase()}`);
   const doneCount = stories.filter(s => s.done).length;
   const placeholderCount = stories.filter(s => s.placeholder).length;
   const doneText = doneCount ? ` · ${doneCount} done` : '';
   const phText = placeholderCount ? ` · ${placeholderCount} placeholder${placeholderCount > 1 ? 's' : ''}` : '';
-  document.getElementById('statsBar').textContent = parts.join(' · ') + ` · ${stories.length} total` + doneText + phText;
+  $.statsBar.textContent = parts.join(' · ') + ` · ${stories.length} total` + doneText + phText;
 }
 
-function esc(s) {
-  const d = document.createElement('div');
-  d.textContent = s || '';
-  return d.innerHTML;
-}
+const _escEl = document.createElement('div');
+function esc(s) { _escEl.textContent = s || ''; return _escEl.innerHTML; }
 
 /* ================================================================
    STATE CHANGE
@@ -990,76 +1038,53 @@ function deleteStory(storyIdx, sliceIdx) {
 /* ================================================================
    EDIT / ADD MODAL
    ================================================================ */
-function openEditModal(storyIdx, sliceIdx) {
+function openModal(storyIdx, sliceIdx, actIdx) {
   editingStoryIdx = storyIdx;
   editingSliceIdx = sliceIdx;
-  editingActIdx = null;
-  const s = stories[storyIdx];
+  editingActIdx = storyIdx === null ? actIdx : null;
+  const isEdit = storyIdx !== null;
+  const s = isEdit ? stories[storyIdx] : null;
 
-  document.getElementById('modalTitle').textContent = 'Edit Story';
-  document.getElementById('modalDeleteBtn').style.display = '';
-  document.getElementById('modalPlaceholder').checked = !!s.placeholder;
-  document.getElementById('modalTitleInput').value = s.title;
+  $.modalTitle.textContent = isEdit ? 'Edit Story' : 'Add Story';
+  $.modalDeleteBtn.style.display = isEdit ? '' : 'none';
+  $.modalPlaceholder.checked = isEdit ? !!s.placeholder : false;
+  $.modalTitleInput.value = isEdit ? s.title : '';
 
-  // Populate persona picker
-  const asPrefix = s.asPrefix || '';
-  const asText = asPrefix ? `${asPrefix} ${s.as}` : s.as;
+  const asPrefix = isEdit ? (s.asPrefix || '') : '';
+  const asText = isEdit ? (asPrefix ? `${asPrefix} ${s.as}` : s.as) : '';
   populatePersonaSelect(asText);
 
-  document.getElementById('modalWant').value = s.want || '';
-  document.getElementById('modalSo').value = s.so || '';
-  document.getElementById('modalAc').value = (s.ac || []).join('\n');
-  document.getElementById('modalNotes').value = (s.notes || []).join('\n');
+  $.modalWant.value = isEdit ? (s.want || '') : '';
+  $.modalSo.value = isEdit ? (s.so || '') : '';
+  $.modalAc.value = isEdit ? (s.ac || []).join('\n') : '';
+  $.modalNotes.value = isEdit ? (s.notes || []).join('\n') : '';
 
-  // Populate activity dropdown
-  const actSel = document.getElementById('modalActivity');
-  actSel.innerHTML = ACTS.map((a, i) => `<option value="${i}"${i === s.act ? ' selected' : ''}>${a.n}</option>`).join('');
-
-  togglePlaceholderFields();
-  document.getElementById('modalOverlay').classList.add('active');
-  document.getElementById('modalTitleInput').focus();
-}
-
-function openAddModal(sliceIdx, actIdx) {
-  editingStoryIdx = null;
-  editingSliceIdx = sliceIdx;
-  editingActIdx = actIdx;
-
-  document.getElementById('modalTitle').textContent = 'Add Story';
-  document.getElementById('modalDeleteBtn').style.display = 'none';
-  document.getElementById('modalPlaceholder').checked = false;
-  document.getElementById('modalTitleInput').value = '';
-  populatePersonaSelect('');
-  document.getElementById('modalWant').value = '';
-  document.getElementById('modalSo').value = '';
-  document.getElementById('modalAc').value = '';
-  document.getElementById('modalNotes').value = '';
-
-  const actSel = document.getElementById('modalActivity');
-  actSel.innerHTML = ACTS.map((a, i) => `<option value="${i}"${i === actIdx ? ' selected' : ''}>${a.n}</option>`).join('');
+  const selectedAct = isEdit ? s.act : actIdx;
+  const actSel = $.modalActivity;
+  actSel.innerHTML = ACTS.map((a, i) => `<option value="${i}"${i === selectedAct ? ' selected' : ''}>${a.n}</option>`).join('');
 
   togglePlaceholderFields();
-  document.getElementById('modalOverlay').classList.add('active');
-  document.getElementById('modalTitleInput').focus();
+  $.modalOverlay.classList.add('active');
+  $.modalTitleInput.focus();
 }
 
 function closeModal() {
-  document.getElementById('modalOverlay').classList.remove('active');
+  $.modalOverlay.classList.remove('active');
   editingStoryIdx = null;
   editingSliceIdx = null;
   editingActIdx = null;
 }
 
 function togglePlaceholderFields() {
-  const isPlaceholder = document.getElementById('modalPlaceholder').checked;
-  document.getElementById('placeholderFields').classList.toggle('hidden', isPlaceholder);
+  const isPlaceholder = $.modalPlaceholder.checked;
+  $.placeholderFields.classList.toggle('hidden', isPlaceholder);
 }
 
-document.getElementById('modalPlaceholder').addEventListener('change', togglePlaceholderFields);
+$.modalPlaceholder.addEventListener('change', togglePlaceholderFields);
 
 // Close modal on overlay click
-document.getElementById('modalOverlay').addEventListener('click', e => {
-  if (e.target === document.getElementById('modalOverlay')) closeModal();
+$.modalOverlay.addEventListener('click', e => {
+  if (e.target === $.modalOverlay) closeModal();
 });
 
 /* Persona picker helpers */
@@ -1076,7 +1101,7 @@ function getExistingAsValues() {
 }
 
 function populatePersonaSelect(currentValue) {
-  const sel = document.getElementById('modalAsSelect');
+  const sel = $.modalAsSelect;
   const existing = getExistingAsValues();
   let h = '<option value="">— select persona —</option>';
   existing.forEach(v => {
@@ -1086,67 +1111,67 @@ function populatePersonaSelect(currentValue) {
   sel.innerHTML = h;
 
   // If current value isn't in the list (or empty list), switch to new mode
-  const picker = document.getElementById('personaPicker');
+  const picker = $.personaPicker;
   const isMatch = existing.some(v => v.toLowerCase() === (currentValue || '').toLowerCase());
   if (currentValue && !isMatch) {
     picker.classList.add('adding-new');
-    document.getElementById('modalAsNew').value = currentValue;
-    document.getElementById('personaToggleBtn').textContent = '← pick';
+    $.modalAsNew.value = currentValue;
+    $.personaToggleBtn.textContent = '← pick';
   } else {
     picker.classList.remove('adding-new');
-    document.getElementById('modalAsNew').value = '';
-    document.getElementById('personaToggleBtn').textContent = '+ new';
+    $.modalAsNew.value = '';
+    $.personaToggleBtn.textContent = '+ new';
     // If no existing personas, default to new mode
     if (!existing.length) {
       picker.classList.add('adding-new');
-      document.getElementById('modalAsNew').value = currentValue || '';
-      document.getElementById('personaToggleBtn').textContent = '← pick';
+      $.modalAsNew.value = currentValue || '';
+      $.personaToggleBtn.textContent = '← pick';
     }
   }
 }
 
 function togglePersonaInput() {
-  const picker = document.getElementById('personaPicker');
+  const picker = $.personaPicker;
   const isAdding = picker.classList.contains('adding-new');
   if (isAdding) {
     picker.classList.remove('adding-new');
-    document.getElementById('personaToggleBtn').textContent = '+ new';
+    $.personaToggleBtn.textContent = '+ new';
   } else {
     picker.classList.add('adding-new');
-    document.getElementById('personaToggleBtn').textContent = '← pick';
-    document.getElementById('modalAsNew').focus();
+    $.personaToggleBtn.textContent = '← pick';
+    $.modalAsNew.focus();
   }
 }
 
 function getModalAsValue() {
-  const picker = document.getElementById('personaPicker');
+  const picker = $.personaPicker;
   if (picker.classList.contains('adding-new')) {
-    return document.getElementById('modalAsNew').value.trim();
+    return $.modalAsNew.value.trim();
   }
-  return document.getElementById('modalAsSelect').value;
+  return $.modalAsSelect.value;
 }
 
 function parseAsField(rawAs) {
-  // Parse "a parent" → prefix: "a", as: "parent"
+  // Parse "a team lead" → prefix: "a", as: "team lead"
   // Parse "the admin" → prefix: "the", as: "admin"
-  // Parse "Sunday (the system)" → prefix: "", as: "Sunday (the system)"
+  // Parse "MyApp (the system)" → prefix: "", as: "MyApp (the system)"
   const m = rawAs.match(/^(a|the)\s+(.+)/i);
   if (m) return { asPrefix: m[1].toLowerCase(), as: m[2].trim() };
   return { asPrefix: '', as: rawAs.trim() };
 }
 
 function modalSave() {
-  const title = document.getElementById('modalTitleInput').value.trim();
-  if (!title) { document.getElementById('modalTitleInput').focus(); return; }
+  const title = $.modalTitleInput.value.trim();
+  if (!title) { $.modalTitleInput.focus(); return; }
 
-  const isPlaceholder = document.getElementById('modalPlaceholder').checked;
+  const isPlaceholder = $.modalPlaceholder.checked;
   const rawAs = getModalAsValue();
   const { asPrefix, as } = parseAsField(rawAs);
-  const want = document.getElementById('modalWant').value.trim();
-  const so = document.getElementById('modalSo').value.trim();
-  const ac = document.getElementById('modalAc').value.split('\n').map(l => l.trim()).filter(Boolean);
-  const notes = document.getElementById('modalNotes').value.split('\n').map(l => l.trim()).filter(Boolean);
-  const act = parseInt(document.getElementById('modalActivity').value);
+  const want = $.modalWant.value.trim();
+  const so = $.modalSo.value.trim();
+  const ac = $.modalAc.value.split('\n').map(l => l.trim()).filter(Boolean);
+  const notes = $.modalNotes.value.split('\n').map(l => l.trim()).filter(Boolean);
+  const act = parseInt($.modalActivity.value);
 
   if (editingStoryIdx !== null) {
     // Editing existing
@@ -1250,19 +1275,18 @@ function onDrop(e) {
 }
 
 // Wire drag events once on the grid (delegation)
-const grid = document.getElementById('grid');
-grid.addEventListener('dragstart', onDragStart);
-grid.addEventListener('dragend', onDragEnd);
-grid.addEventListener('dragover', onDragOver);
-grid.addEventListener('dragleave', onDragLeave);
-grid.addEventListener('drop', onDrop);
+$.grid.addEventListener('dragstart', onDragStart);
+$.grid.addEventListener('dragend', onDragEnd);
+$.grid.addEventListener('dragover', onDragOver);
+$.grid.addEventListener('dragleave', onDragLeave);
+$.grid.addEventListener('drop', onDrop);
 
 /* ================================================================
    CLICK — single delegated handler on grid
    This is the fix: action buttons are caught BEFORE the card
    expand/collapse, so clicking ✏️/✅/🗑 never triggers expand.
    ================================================================ */
-grid.addEventListener('click', e => {
+$.grid.addEventListener('click', e => {
   // 1. Card action buttons — handle and stop
   const action = e.target.closest('[data-action]');
   if (action) {
@@ -1272,7 +1296,7 @@ grid.addEventListener('click', e => {
     switch (action.dataset.action) {
       case 'done':  toggleDone(idx); break;
       case 'del':   deleteStory(idx, si); break;
-      case 'edit':  openEditModal(idx, si); break;
+      case 'edit':  openModal(idx, si); break;
       case 'split': splitStory(idx, si); break;
     }
     return;
@@ -1280,7 +1304,7 @@ grid.addEventListener('click', e => {
 
   // 2. Add button
   const addBtn = e.target.closest('.add-btn');
-  if (addBtn) { openAddModal(+addBtn.dataset.addSlice, +addBtn.dataset.addAct); return; }
+  if (addBtn) { openModal(null, +addBtn.dataset.addSlice, +addBtn.dataset.addAct); return; }
 
   // 3. Slice header — collapse toggle
   const sliceHd = e.target.closest('.slice-hd');
@@ -1300,29 +1324,20 @@ grid.addEventListener('click', e => {
   }
 });
 
-function beginSlice() {
-  mode = 'select'; sel.clear();
-  document.getElementById('toolbar').classList.add('slicing');
-  document.getElementById('tbMsg').textContent = 'Select stories to keep in current slice. Unselected fall down.';
-  document.getElementById('btnSlice').style.display = 'none';
-  document.getElementById('btnExport').style.display = 'none';
-  document.getElementById('btnImport').style.display = 'none';
-  document.getElementById('btnConfirm').style.display = '';
-  document.getElementById('btnCancel').style.display = '';
-  document.getElementById('tbBadge').style.display = '';
-  refreshToolbar(); draw();
-}
-
-function abortSlice() {
-  mode = 'view'; sel.clear();
-  document.getElementById('toolbar').classList.remove('slicing');
-  document.getElementById('tbMsg').textContent = 'Click to expand · Drag between slices · Hover for actions';
-  document.getElementById('btnSlice').style.display = '';
-  document.getElementById('btnExport').style.display = '';
-  document.getElementById('btnImport').style.display = '';
-  document.getElementById('btnConfirm').style.display = 'none';
-  document.getElementById('btnCancel').style.display = 'none';
-  document.getElementById('tbBadge').style.display = 'none';
+function setToolbarMode(isSlicing) {
+  mode = isSlicing ? 'select' : 'view';
+  sel.clear();
+  $.toolbar.classList.toggle('slicing', isSlicing);
+  $.tbMsg.textContent = isSlicing
+    ? 'Select stories to keep in current slice. Unselected fall down.'
+    : 'Click to expand · Drag between slices · Hover for actions';
+  $.btnSlice.style.display = isSlicing ? 'none' : '';
+  $.btnExport.style.display = isSlicing ? 'none' : '';
+  $.btnImport.style.display = isSlicing ? 'none' : '';
+  $.btnConfirm.style.display = isSlicing ? '' : 'none';
+  $.btnCancel.style.display = isSlicing ? '' : 'none';
+  $.tbBadge.style.display = isSlicing ? '' : 'none';
+  if (isSlicing) refreshToolbar();
   draw();
 }
 
@@ -1337,14 +1352,14 @@ function commitSlice() {
     else { newSlices.push(stay); newSlices.push(fall); }
   });
   slices = newSlices;
-  abortSlice();
+  setToolbarMode(false);
   changed();
   toast('Sliced');
 }
 
 function refreshToolbar() {
-  document.getElementById('tbBadge').textContent = `${sel.size} selected`;
-  document.getElementById('btnConfirm').disabled = !sel.size;
+  $.tbBadge.textContent = `${sel.size} selected`;
+  $.btnConfirm.disabled = !sel.size;
 }
 
 /* ================================================================
@@ -1352,7 +1367,7 @@ function refreshToolbar() {
    ================================================================ */
 document.addEventListener('keydown', e => {
   // Don't capture when modal is open or input is focused
-  if (document.getElementById('modalOverlay').classList.contains('active')) {
+  if ($.modalOverlay.classList.contains('active')) {
     if (e.key === 'Escape') closeModal();
     return;
   }
@@ -1363,8 +1378,7 @@ document.addEventListener('keydown', e => {
   const orderedCards = [];
   slices.forEach((ids, si) => {
     if (collapsedSlices.has(si)) return;
-    const byA = {};
-    ids.forEach(i => { (byA[stories[i].act] = byA[stories[i].act] || []).push(i); });
+    const byA = groupByActivity(ids);
     for (let a = 0; a < ACTS.length; a++) {
       (byA[a] || []).forEach(i => {
         if (!activePersonaFilter || stories[i].persona === activePersonaFilter) {
@@ -1405,7 +1419,7 @@ document.addEventListener('keydown', e => {
     case 'E':
       if (focusedCard !== null && currentPos >= 0) {
         e.preventDefault();
-        openEditModal(focusedCard, orderedCards[currentPos].slice);
+        openModal(focusedCard, orderedCards[currentPos].slice);
       }
       break;
     case 'd':
@@ -1523,21 +1537,21 @@ function exportMarkdown() {
    ================================================================ */
 
 /* ── Static button wiring ── */
-document.getElementById('btnImport').addEventListener('click', showImport);
-document.getElementById('btnSlice').addEventListener('click', beginSlice);
-document.getElementById('btnExport').addEventListener('click', exportMarkdown);
-document.getElementById('btnConfirm').addEventListener('click', commitSlice);
-document.getElementById('btnCancel').addEventListener('click', abortSlice);
-document.getElementById('demoLink').addEventListener('click', loadDemo);
-document.getElementById('modalCancelBtn').addEventListener('click', closeModal);
-document.getElementById('modalDeleteBtn').addEventListener('click', () => {
+$.btnImport.addEventListener('click', showImport);
+$.btnSlice.addEventListener('click', () => setToolbarMode(true));
+$.btnExport.addEventListener('click', exportMarkdown);
+$.btnConfirm.addEventListener('click', commitSlice);
+$.btnCancel.addEventListener('click', () => setToolbarMode(false));
+$.demoLink.addEventListener('click', loadDemo);
+$.modalCancelBtn.addEventListener('click', closeModal);
+$.modalDeleteBtn.addEventListener('click', () => {
   if (editingStoryIdx !== null && editingSliceIdx !== null) { closeModal(); deleteStory(editingStoryIdx, editingSliceIdx); }
 });
-document.getElementById('modalSaveBtn').addEventListener('click', modalSave);
-document.getElementById('personaToggleBtn').addEventListener('click', togglePersonaInput);
+$.modalSaveBtn.addEventListener('click', modalSave);
+$.personaToggleBtn.addEventListener('click', togglePersonaInput);
 
 /* ── Filter bar — delegated ── */
-document.getElementById('filterBar').addEventListener('click', e => {
+$.filterBar.addEventListener('click', e => {
   const chip = e.target.closest('.filter-chip');
   if (!chip) return;
   activePersonaFilter = chip.dataset.filter || null;

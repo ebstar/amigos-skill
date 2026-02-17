@@ -1,12 +1,12 @@
 # Amigos
 
-A Claude skill that runs a Three Amigos session — Business Analyst, Developer, and QA — to interview you about what you're building and produce well-formed User Stories ready for story mapping.
+An agent skill that runs a Three Amigos session — Business Analyst, Developer, and QA — to interview you about what you're building and produce well-formed User Stories ready for story mapping.
 
 Most software fails not because developers can't code, but because nobody asked the right questions before coding started. This skill replaces the lone-wolf spec with a structured conversation that surfaces edge cases, challenges assumptions, and produces stories that are actually ready to build.
 
 ## What It Does
 
-You tell Claude what you're building. Claude interviews you wearing three hats:
+You tell the agent what you're building. It interviews you wearing three hats:
 
 - **🎯 BA/PO** — Who benefits? What's the simplest version that delivers value?
 - **🔧 Dev** — What systems are involved? What's the riskiest technical assumption?
@@ -20,7 +20,7 @@ The output is a structured markdown document containing a story map backbone, pr
 ┌─────────────────┐     stories.md     ┌─────────────────┐
 │                  │ ──────────────────→│                  │
 │   Amigos Skill   │                    │   Story Map      │
-│  (Claude chat)   │ ←──────────────── │   (browser)      │
+│  (agent chat)    │ ←──────────────── │   (browser)      │
 │                  │  updated stories   │                  │
 └─────────────────┘                    └─────────────────┘
         │                                       │
@@ -28,7 +28,7 @@ The output is a structured markdown document containing a story map backbone, pr
         └──────────────┬────────────────────────┘
                        ↓
               ┌─────────────────┐
-              │   Claude Code    │
+              │  Coding Agent    │
               │ (implementation) │
               └─────────────────┘
 ```
@@ -36,16 +36,16 @@ The output is a structured markdown document containing a story map backbone, pr
 1. **Interview** — Amigos skill produces `stories.md`
 2. **Visualise** — Open `story-map.html`, import `stories.md`, rearrange until the slices feel right
 3. **Export** — Download updated markdown
-4. **Build** — Feed `stories.md` to Claude Code; acceptance criteria become test cases
+4. **Build** — Feed `stories.md` to your coding agent; acceptance criteria become test cases
 5. **Track** — Mark stories done in either the story map or the markdown — the status round-trips
 6. **Repeat** — Return to Amigos for next slice elaboration
 
 ## Installation
 
-Copy the `amigos/` folder into your Claude skills directory:
+Copy the `amigos/` folder into your agent's skills directory:
 
 ```
-cp -r amigos/ /path/to/your/skills/user/amigos/
+cp -r amigos/ /path/to/your/skills/amigos/
 ```
 
 The skill needs only the `SKILL.md` file. No dependencies, no scripts, no build step.
@@ -67,9 +67,9 @@ The skill activates when you say things like:
 
 Start from wherever you are:
 
-- **Product brief** — Upload or paste a document describing your product. Claude reads it, summarises its understanding, and starts asking questions.
+- **Product brief** — Upload or paste a document describing your product. The agent reads it, summarises its understanding, and starts asking questions.
 - **Existing epics** — Already have high-level epics? Start there and decompose downward.
-- **Cold start** — No docs at all. Claude asks: "Tell me what you're building and why."
+- **Cold start** — No docs at all. The agent asks: "Tell me what you're building and why."
 
 ### Output Format
 
@@ -93,9 +93,9 @@ A markdown file structured for story mapping:
 ### 🎯 Tracer Bullet
 
 #### STORY-001: User registration
-**As a** parent
+**As a** team lead
 **I want to** create an account
-**So that** I can receive school notifications
+**So that** I can track my team's progress
 
 **Acceptance Criteria:**
 - Given I visit the site, When I sign up with email, Then my account is created
@@ -117,14 +117,14 @@ A markdown file structured for story mapping:
 ## Dependencies
 ```
 
-Stories prefixed with `✅` are marked as done. This status is preserved through the round-trip — the story map shows them as completed, and exporting writes the `✅` back. Claude Code can mark a story done by adding the `✅` prefix to its header line.
+Stories prefixed with `✅` are marked as done. This status is preserved through the round-trip — the story map shows them as completed, and exporting writes the `✅` back. Your coding agent can mark a story done by adding the `✅` prefix to its header line.
 
 ### Environments
 
 The interview works identically in both environments. What changes is the I/O:
 
-- **Claude.ai** — Interview in chat. Stories download as markdown. Open `story-map.html` in your browser to visualise.
-- **Claude Code** — Interview in terminal. Claude writes `stories.md` to your project directory. Acceptance criteria feed directly into TDD.
+- **Chat interface** — Interview in chat. Stories download as markdown. Open `story-map.html` in your browser to visualise.
+- **CLI / terminal** — Interview in terminal. The agent writes `stories.md` to your project directory. Acceptance criteria feed directly into TDD.
 
 ## The Interview
 
@@ -149,7 +149,7 @@ One question at a time. Summarise-and-check every few exchanges. Challenge gentl
 ```
 amigos/
 ├── README.md                  ← you are here
-├── SKILL.md                   ← the skill (this is what Claude reads)
+├── SKILL.md                   ← the skill (this is what the agent reads)
 └── story-map/
     ├── README.md              ← story map documentation
     └── story-map.html         ← standalone visual story mapping tool

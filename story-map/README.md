@@ -9,7 +9,7 @@ A standalone HTML tool for visualising and rearranging User Stories produced by 
 3. Your stories appear as cards on a grid: activities across the top, slices down the side
 4. Edit visually — slice, drag, split, mark done
 5. Click **📄 Export .md** to download the updated markdown
-6. Bring the updated file back to Claude for further interviewing or to Claude Code for implementation
+6. Bring the updated file back to the agent for further interviewing or implementation
 
 No file? Click **Load a demo project** on the import screen to explore with sample data.
 
@@ -45,7 +45,7 @@ Done status round-trips through the markdown. When you export, done stories get 
 #### ✅ STORY-003: User registration
 ```
 
-This means Claude Code (or any tool editing the markdown) can mark a story as done by adding `✅` before the story ID, and the story map will pick it up on the next import. The stats bar at the bottom tracks the done count.
+This means your coding agent (or any tool editing the markdown) can mark a story as done by adding `✅` before the story ID, and the story map will pick it up on the next import. The stats bar at the bottom tracks the done count.
 
 ### Delete Story 🗑
 
@@ -61,7 +61,7 @@ Click **📂 Import** in the toolbar to load a new file (you'll be warned about 
 
 ### Export to Markdown 📄
 
-Click **📄 Export .md** to download the current state as a clean markdown file. The filename is derived from your project name (e.g. `sunday-stories.md`). The exported file preserves everything: vision, personas, backbone, stories with done status, open questions, assumptions, and dependencies.
+Click **📄 Export .md** to download the current state as a clean markdown file. The filename is derived from your project name (e.g. `my-project-stories.md`). The exported file preserves everything: vision, personas, backbone, stories with done status, open questions, assumptions, and dependencies.
 
 ## Slice Colours
 
@@ -78,7 +78,7 @@ Slices are colour-coded automatically:
 
 ## The Markdown Contract
 
-The story map reads and writes a specific markdown structure. This format is the contract between the Amigos skill, the story map, and Claude Code. All three must produce identical structure for the round-trip to work.
+The story map reads and writes a specific markdown structure. This format is the contract between the Amigos skill, the story map, and your coding agent. All three must produce identical structure for the round-trip to work.
 
 ### Required sections
 
