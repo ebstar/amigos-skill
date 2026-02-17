@@ -229,7 +229,19 @@ After eliciting stories:
 
 **Goal:** Produce the formatted output.
 
-Generate the output in the format specified below. Ask the user: "Does this capture what we discussed? Anything missing or wrong?"
+**CLI mode with `stories` tool:** If the `stories` CLI tool is available in the project directory, use it to generate the markdown. Output compact JSON and pipe it to `./stories create <filename>`:
+
+```bash
+./stories create stories.md <<'STORIES_JSON'
+{ "name": "...", "vision": "...", ... }
+STORIES_JSON
+```
+
+This saves significant output tokens — the tool handles all formatting, numbering, and section structure. See the JSON schema and examples in the "Stories CLI Tool" section below.
+
+**Without the tool:** Generate the output in the format specified below.
+
+Either way, ask the user: "Does this capture what we discussed? Anything missing or wrong?"
 
 ---
 
@@ -458,6 +470,75 @@ After building a slice, come back to this skill to:
 7. Return to amigos for next slice elaboration
 8. Repeat
 ```
+
+---
+
+## Stories CLI Tool
+
+The `stories` bash script generates fully formatted stories.md from compact JSON input. It handles all markdown formatting, story numbering, and section structure — cutting output tokens by ~60-70% compared to generating the markdown directly.
+
+### Usage
+
+```bash
+./stories create <output-file> < input.json
+```
+
+### JSON Input Schema
+
+```json
+{
+  "name": "Project Name",
+  "vision": "2-3 sentence vision",
+  "tech_stack": "React, Node.js, PostgreSQL",
+  "personas": [
+    {"name": "Developer", "desc": "Writes code"}
+  ],
+  "backbone": [
+    {"activity": "Onboard", "tasks": ["Register", "Verify email"]},
+    {"activity": "Use Feature", "tasks": ["Do the thing"]}
+  ],
+  "slices": [
+    {
+      "label": "tracer",
+      "stories": [
+        {
+          "title": "User registration",
+          "as": "a developer",
+          "want": "sign up with my email",
+          "so": "I can start using the product",
+          "ac": ["Given I visit /signup, When I enter email, Then account is created"],
+          "notes": ["OAuth stretch goal"],
+          "activity": "Onboard"
+        },
+        {
+          "title": "Error handling gap",
+          "placeholder": true,
+          "notes": ["Need to discuss failure scenarios"],
+          "activity": "Use Feature"
+        }
+      ]
+    }
+  ],
+  "open_questions": ["What notification channels?"],
+  "assumptions": ["Modern browser required"],
+  "dependencies": ["Stripe API for payments"]
+}
+```
+
+### Key Conventions
+
+- **`as` field:** Include the article — `"a developer"`, `"the admin"`, `"CronBot (the scheduler)"`. The tool parses the prefix automatically: `"a ..."` → `**As a** ...`, `"the ..."` → `**As the** ...`, no prefix → `**As** ...`
+- **`activity` field:** Must match a backbone activity name (case-insensitive). Stories are sorted by activity index (left-to-right) within each slice.
+- **`placeholder: true`:** Generates 📌 format (no As/Want/So, no AC)
+- **`done: true`:** Adds ✅ prefix to the story header
+- **Slice labels:** `"tracer"` → 🎯 Tracer Bullet, `"slice2"`/`"slice3"`/etc. → 📦 Slice N, `"icebox"` → 🧊 Icebox
+- **Optional fields:** Minimal story needs only `title` + `activity`. All other fields are optional.
+- **Numbering:** STORY-001, STORY-002, etc. — sequential across all slices, matching `story-map.html`'s renumber algorithm.
+
+### Requirements
+
+- `python3` on PATH (used for JSON parsing only)
+- Bash 3.2+ (macOS default is fine)
 
 ---
 
