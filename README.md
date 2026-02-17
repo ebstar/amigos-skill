@@ -1,18 +1,42 @@
 # Amigos
 
-An agent skill that runs a Three Amigos session — Business Analyst, Developer, and QA — to interview you about what you're building and produce well-formed User Stories ready for story mapping.
+Go from a vague idea to a prioritised backlog and story map with testable acceptance criteria — in one (or more) conversation. Rinse. Repeat.
 
-Most software fails not because developers can't code, but because nobody asked the right questions before coding started. This skill replaces the lone-wolf spec with a structured conversation that surfaces edge cases, challenges assumptions, and produces stories that are actually ready to build.
+Amigos is a skill for your agent that runs a Three Amigos session — Business Analyst, Developer, and QA — interviewing you about what you're building and producing user stories ready for story mapping and implementation.
 
-## What It Does
+Most products fail not because ~~developers~~ agents can't code, but because the builders intent was not clear. This skill replaces the lone-wolf spec with a structured conversation that surfaces edge cases, challenges assumptions, and produces stories that are ready to build. More importantly it avoids creating huge waterfall style spec files and helps you to iterativly interact with your requirements, incramentally adding humnan taste and style to whatever your agent is building.
 
-You tell the agent what you're building. It interviews you wearing three hats:
+![Story map tool showing user stories arranged by activity and slice](assets/storymap-screenshot.png)
 
-- **🎯 BA/PO** — Who benefits? What's the simplest version that delivers value?
-- **🔧 Dev** — What systems are involved? What's the riskiest technical assumption?
-- **🧪 QA** — What does "done" look like? What happens when the input is empty?
+## Quick Start
 
-The output is a structured markdown document containing a story map backbone, prioritised user stories with Given/When/Then acceptance criteria, and a clear tracer bullet (walking skeleton) slice.
+```bash
+# 1. Clone into your agent's skills directory
+git clone https://github.com/ebstar/amigos-skill.git /path/to/your/skills/amigos
+
+# 2. Start a conversation with your agent
+
+# 3. Run the skill
+> /amigos
+# or just say: "Help me define requirements for my app"
+```
+
+No dependencies. No build step. No API keys. Works with any agent that supports skills.
+
+## What You Get
+
+In about 15 minutes you go from "I have an idea" to:
+
+- A **story map backbone** — the user journey across your product
+- **Prioritised user stories** with Given/When/Then acceptance criteria
+- A **tracer bullet slice** — the thinnest end-to-end path to prove your architecture
+- A **visual story map** you can rearrange in your browser
+
+The agent interviews you wearing three hats:
+
+- **BA/PO** — Who benefits? What's the simplest version that delivers value?
+- **Dev** — What systems are involved? What's the riskiest technical assumption?
+- **QA** — What does "done" look like? What happens when the input is empty?
 
 ## How It Works
 
@@ -42,15 +66,23 @@ The output is a structured markdown document containing a story map backbone, pr
 
 ## Installation
 
-Copy the `amigos/` folder into your agent's skills directory:
+### Option 1: Clone (recommended)
 
+```bash
+git clone https://github.com/ebstar/amigos-skill.git /path/to/your/skills/amigos
 ```
-cp -r amigos/ /path/to/your/skills/amigos/
-```
 
-The skill needs `SKILL.md` plus the `scripts/` directory for CLI features. No external dependencies, no build step.
+### Option 2: Download
 
-The companion `story-map.html` is a standalone browser tool — see [references/story-map.md](references/story-map.md).
+Download the [latest release](https://github.com/ebstar/amigos-skill/releases) and unzip into your agent's skills directory.
+
+### What gets installed
+
+The skill needs `SKILL.md` plus the `scripts/` directory for CLI features. The companion `story-map.html` is a standalone browser tool — see [references/story-map.md](references/story-map.md).
+
+### Verify it works
+
+Start your agent and say "three amigos" or "create user stories". The skill should activate and begin the interview.
 
 ## Usage
 
@@ -147,15 +179,16 @@ One question at a time. Summarise-and-check every few exchanges. Challenge gentl
 ## Repo Structure
 
 ```
-amigos/
-├── README.md                  ← you are here
-├── SKILL.md                   ← the skill (this is what the agent reads)
+amigos-skill/
+├── README.md            ← you are here
+├── SKILL.md             ← the skill (what the agent reads)
+├── LICENSE
 ├── scripts/
-│   └── stories                ← CLI tool for story markdown management
+│   └── stories          ← CLI tool for story markdown management
 ├── assets/
-│   └── story-map.html         ← standalone visual story mapping tool
+│   └── story-map.html   ← standalone visual story mapping tool
 └── references/
-    └── story-map.md           ← story map documentation
+    └── story-map.md     ← story map documentation
 ```
 
 ## Licence
