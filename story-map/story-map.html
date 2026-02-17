@@ -675,7 +675,12 @@ function parseMarkdown(md) {
 function derivePersona(story) {
   const a = (story.as || '').trim();
   if (!a) { story.persona = ''; return; }
-  story.persona = '👤 ' + a.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  const label = a.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  const lower = a.toLowerCase();
+  let icon = '👤';
+  if (lower.includes('system') || lower.includes('api') || lower.includes('service') || lower.includes('cron') || lower.includes('scheduler')) icon = '🔧';
+  else if (lower.includes('admin')) icon = '⚙️';
+  story.persona = icon + ' ' + label;
 }
 
 /* ================================================================
