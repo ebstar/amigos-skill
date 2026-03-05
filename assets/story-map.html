@@ -872,15 +872,15 @@ function renderCard(i, si, c, isSlicing) {
       <span class="card-action" data-action="edit" title="Edit story">✏️</span>
     </span>` : ''}
     <div class="sid">${storyIds[i]}${s.placeholder ? ' <span class="placeholder-badge">gap</span>' : ''} <span class="done-badge">✅</span></div>
-    <div class="stitle">${esc(s.title)}</div>
+    <div class="stitle">${inlineMd(s.title)}</div>
     <div class="spers">${esc(s.persona)}</div>
     <div class="det">
       ${s.placeholder
         ? `<h4>Placeholder</h4><p style="font-style:italic;color:#92400e">Gap flagged for next Amigos interview</p>`
-        : `<h4>Story</h4><p><b>As${s.asPrefix ? ' '+s.asPrefix : ''}</b> ${esc(s.as)} <b>I want to</b> ${esc(s.want)} <b>So that</b> ${esc(s.so)}</p>`
+        : `<h4>Story</h4><p><b>As${s.asPrefix ? ' '+s.asPrefix : ''}</b> ${inlineMd(s.as)} <b>I want to</b> ${inlineMd(s.want)} <b>So that</b> ${inlineMd(s.so)}</p>`
       }
-      ${!s.placeholder && s.ac.length ? '<h4>Acceptance Criteria</h4>'+s.ac.map(a=>`<p class="ac">${esc(a)}</p>`).join('') : ''}
-      ${s.notes && s.notes.length ? `<h4>Notes</h4>${s.notes.map(n => '<p>• ' + esc(n) + '</p>').join('')}` : ''}
+      ${!s.placeholder && s.ac.length ? '<h4>Acceptance Criteria</h4>'+s.ac.map(a=>`<p class="ac">${inlineMd(a)}</p>`).join('') : ''}
+      ${s.notes && s.notes.length ? `<h4>Notes</h4>${s.notes.map(n => '<p>• ' + inlineMd(n) + '</p>').join('')}` : ''}
     </div></div>`;
 }
 
@@ -950,6 +950,7 @@ function draw() {
 
 const _escEl = document.createElement('div');
 function esc(s) { _escEl.textContent = s || ''; return _escEl.innerHTML; }
+function inlineMd(s) { return esc(s).replace(/~~(.+?)~~/g, '<del>$1</del>'); }
 
 /* ================================================================
    STATE CHANGE
